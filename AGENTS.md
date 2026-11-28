@@ -30,6 +30,7 @@ src/
   ModuleHeaderStrategy.ts   IModuleHeaderStrategy contract (EHeaderStyle is in DocGenTypes)
   SentinelHeaderStrategy.ts Default sentinel-style header strategy
   HeaderStrategyFactory.ts  Creates the strategy for an EHeaderStyle
+  JsDocHeaderExtract.ts     JSDoc module header parse/hash/rebuild (comment-parser, word-wrap)
   DocGenTypes.ts            Shared interfaces and enums
   PromptIds.ts              Prompt UUID constants
   Prompts.json                In-memory prompt templates (copied to dist/)
@@ -87,6 +88,7 @@ npm pack --dry-run     # verify dist-only tarball
 - Interface prefix `I`, enum prefix `E`, enum members prefix `k`.
 - JSDoc on public modules/functions; copyright header on source files.
 - Constants for magic numbers at file top (timeouts, word counts, etc.).
+- Prefer well-used libraries over hand-rolled parsing or formatting (e.g. `comment-parser` for JSDoc, `word-wrap` for wrapping).
 - Tests: Jest + `expect` + Sinon; `describe`/`it` are globals.
 - Use exhaustive switch handling for TypeScript unions and enums.
 

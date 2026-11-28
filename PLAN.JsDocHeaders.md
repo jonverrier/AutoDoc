@@ -1,6 +1,6 @@
 # Plan: JSDoc Module Header Strategy
 
-Status: **steps 0 (strip mode), 1 (strategy interface) and 2 (`--header-style` flag) implemented; remaining steps proposed**. Implementation-ready plan for adding a second, JSDoc-native module header mode alongside the existing sentinel mode.
+Status: **steps 0 (strip mode), 1 (strategy interface), 2 (`--header-style` flag) and 3 (JSDoc parsing and assembly) implemented; remaining steps proposed**. Implementation-ready plan for adding a second, JSDoc-native module header mode alongside the existing sentinel mode.
 
 ---
 
@@ -205,7 +205,7 @@ auto-doc --dir ./src --files "*.ts" "*.tsx" --strip-headers --dry-run  # list fi
 0. **Strip mode.** *(Done.)* It doesn't depend on the strategy work and can be merged first: `StripHeaderVisitor`, a `stripHeaders` option, CLI parsing and validation, factory wiring without a chat driver, and a whitespace tidy in `ModuleHeaderExtract`. About half a day including tests.
 1. **Interface + sentinel adapter.** *(Done. `EHeaderStyle` has only `kSentinel` for now; `kJsDoc` is added with its strategy. Visitor constructors take the strategy as an optional last argument that defaults to sentinel. The sentinel-only visitor helpers and their tests moved to `SentinelHeaderStrategy`.)* Add `ModuleHeaderStrategy.ts`, `SentinelHeaderStrategy.ts`, `HeaderStrategyFactory.ts`; refactor the three visitors and `VisitorFactory` to use the strategy. No behaviour change — existing tests must pass unmodified apart from constructor wiring.
 2. **CLI flag.** *(Done. Only `sentinel` is accepted for now; `jsdoc` is rejected as an unknown value until step 4 adds `EHeaderStyle.kJsDoc` and its CLI name. `--header-style` cannot be combined with `--strip-headers`.)* `--header-style`, `IDocGenOptions.headerStyle`, CLI tests (valid values, invalid value → `InvalidParameterError`, default).
-3. **JSDoc parsing/assembly** (`JsDocHeaderExtract.ts`) with thorough unit tests — see test list below. No LLM involved.
+3. **JSDoc parsing/assembly** *(Done. Uses `comment-parser` to parse and `word-wrap` to wrap; human lines are copied from comment-parser's original lines and checked by re-parsing the output. The source hash ignores blank lines as well as line endings and trailing spaces. New blocks go at the top of the file, after any shebang, because TypeDoc treats the first doc comment as the module comment. Text after `@module <name>` counts as the description; folded `@remarks` become a separate paragraph. Generated lines never start with `@`: they are joined to the previous line, or escaped as `\@` at the start of a paragraph.)* (`JsDocHeaderExtract.ts`) with thorough unit tests — see test list below. No LLM involved.
 4. **Prompt + strategy** (`JsDocHeaderStrategy.ts`, new prompt, output validation).
 5. **Integration tests** through `DirectoryTreeTraverser` with mocked chat driver for `jsdoc` mode, including rollup.
 6. **E2E test** (real LLM) on a fixture with and without existing JSDoc.

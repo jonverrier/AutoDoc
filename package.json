@@ -35,7 +35,9 @@
   },
   "dependencies": {
     "@jonverrier/prompt-repository": "^0.4.2",
-    "minimatch": "^10.0.1"
+    "comment-parser": "^1.4.11",
+    "minimatch": "^10.0.1",
+    "word-wrap": "^1.2.5"
   },
   "devDependencies": {
     "@types/jest": "^29.5.14",
