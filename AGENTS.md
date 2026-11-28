@@ -27,6 +27,9 @@ src/
   DesignContextUtils.ts     Design.md/DESIGN.md discovery for rollup context
   C4ReadmeUtils.ts          Output filenames, datestamp/staleness helpers
   ModuleHeaderExtract.ts    Header block extraction from .ts sources
+  ModuleHeaderStrategy.ts   IModuleHeaderStrategy contract, EHeaderStyle
+  SentinelHeaderStrategy.ts Default sentinel-style header strategy
+  HeaderStrategyFactory.ts  Creates the strategy for an EHeaderStyle
   DocGenTypes.ts            Shared interfaces and enums
   PromptIds.ts              Prompt UUID constants
   Prompts.json                In-memory prompt templates (copied to dist/)

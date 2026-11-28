@@ -61,7 +61,7 @@ Stages communicate through **well-defined file formats**, not through shared in-
 
 | Artifact | Writer | Readers |
 |----------|--------|---------|
-| StrongAI sentinel block in `.ts`/`.tsx` | `ModuleHeaderVisitor` | `C4DiagramVisitor`, `RollupC4Visitor` (via `ModuleHeaderExtract`) |
+| StrongAI sentinel block in `.ts`/`.tsx` | `ModuleHeaderVisitor` | `C4DiagramVisitor`, `RollupC4Visitor` (via the shared `IModuleHeaderStrategy`) |
 | Generated C4 markdown with datestamp | `C4DiagramVisitor` | `RollupC4Visitor` |
 | Root rollup markdown | `RollupC4Visitor.finalize()` | (human / downstream tools) |
 
@@ -98,6 +98,7 @@ flowchart TB
     DG[DocGenTypes]
     CR[C4ReadmeUtils]
     ME[ModuleHeaderExtract]
+    HS[ModuleHeaderStrategy + SentinelHeaderStrategy + HeaderStrategyFactory]
     PI[PromptIds]
     PJ[Prompts.json]
   end
@@ -122,6 +123,9 @@ Pure types, constants, and parsing helpers with **no imports from visitors, trav
 | `PromptIds.ts` | UUID constants for prompt lookup |
 | `Prompts.json` | In-memory prompt templates (copied to `dist/` at build) |
 | `ModuleHeaderExtract.ts` | Sentinel constants, extract/strip/build helpers for source header blocks |
+| `ModuleHeaderStrategy.ts` | `IModuleHeaderStrategy` (find, date, staleness, prompt parameters and write-back for a header style), `EHeaderStyle`, `EHeaderStaleReason` |
+| `SentinelHeaderStrategy.ts` | Sentinel-style strategy (default): wraps `ModuleHeaderExtract` and owns the header insertion point |
+| `HeaderStrategyFactory.ts` | Creates the strategy for an `EHeaderStyle` (exhaustive switch) |
 | `C4ReadmeUtils.ts` | Output filenames, validation, README datestamp, staleness helpers (`isArtifactDateStale`, `isReadmeOutputStale`) |
 
 **Dependency rule:** may import `DocGenTypes` only (plus external `@jonverrier/prompt-repository` for errors in validators).
@@ -234,7 +238,7 @@ Layer 1  Foundation              → no visitor/traverser/CLI imports
 
 | Layer | Modules |
 |-------|---------|
-| 1 | `DocGenTypes.ts`, `PromptIds.ts`, `Prompts.json`, `C4ReadmeUtils.ts`, `ModuleHeaderExtract.ts` |
+| 1 | `DocGenTypes.ts`, `PromptIds.ts`, `Prompts.json`, `C4ReadmeUtils.ts`, `ModuleHeaderExtract.ts`, `ModuleHeaderStrategy.ts`, `SentinelHeaderStrategy.ts`, `HeaderStrategyFactory.ts` |
 | 2 | `DirectoryTreeTraverser.ts` |
 | 3 | `ModuleHeaderVisitor.ts`, `C4DiagramVisitor.ts`, `RollupC4Visitor.ts`, `StripHeaderVisitor.ts` |
 | 4 | `generate-docs-cli.ts`, `VisitorFactory.ts` |
@@ -251,7 +255,7 @@ Published entry point: `bin` → `dist/generate-docs-cli.js`.
 | **Strip mode counters** | `StripHeaderVisitor` keeps per-run file counts for its `finalize()` summary. They are private to that visitor, like rollup accumulation. |
 | **Priority vs finalize** | `RollupC4Visitor.visit()` runs at `kThird` per directory but output happens in `finalize()`. Order still safe because rollup reads files written by earlier visitors in child dirs during the same job. |
 
-Sentinel markers, header extraction, strip/build helpers, and shared staleness logic are centralised in `ModuleHeaderExtract.ts` and `C4ReadmeUtils.ts` (`isArtifactDateStale`).
+Sentinel markers, header extraction, strip/build helpers, and shared staleness logic are centralised in `ModuleHeaderExtract.ts` and `C4ReadmeUtils.ts` (`isArtifactDateStale`). Visitors reach header formats only through `IModuleHeaderStrategy`. `VisitorFactory` creates one strategy and passes it to `ModuleHeaderVisitor`, `C4DiagramVisitor` and `RollupC4Visitor`, so writers and readers always agree on the format. The visitor constructors default to `SentinelHeaderStrategy` so tests can omit it.
 
 ---
 

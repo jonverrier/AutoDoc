@@ -1,6 +1,6 @@
 # Plan: JSDoc Module Header Strategy
 
-Status: **step 0 (strip mode) implemented; remaining steps proposed**. Implementation-ready plan for adding a second, JSDoc-native module header mode alongside the existing sentinel mode.
+Status: **steps 0 (strip mode) and 1 (strategy interface) implemented; remaining steps proposed**. Implementation-ready plan for adding a second, JSDoc-native module header mode alongside the existing sentinel mode.
 
 ---
 
@@ -203,7 +203,7 @@ auto-doc --dir ./src --files "*.ts" "*.tsx" --strip-headers --dry-run  # list fi
 ## Implementation steps
 
 0. **Strip mode.** *(Done.)* It doesn't depend on the strategy work and can be merged first: `StripHeaderVisitor`, a `stripHeaders` option, CLI parsing and validation, factory wiring without a chat driver, and a whitespace tidy in `ModuleHeaderExtract`. About half a day including tests.
-1. **Interface + sentinel adapter.** Add `ModuleHeaderStrategy.ts`, `SentinelHeaderStrategy.ts`, `HeaderStrategyFactory.ts`; refactor the three visitors and `VisitorFactory` to use the strategy. No behaviour change — existing tests must pass unmodified apart from constructor wiring.
+1. **Interface + sentinel adapter.** *(Done. `EHeaderStyle` has only `kSentinel` for now; `kJsDoc` is added with its strategy. Visitor constructors take the strategy as an optional last argument that defaults to sentinel. The sentinel-only visitor helpers and their tests moved to `SentinelHeaderStrategy`.)* Add `ModuleHeaderStrategy.ts`, `SentinelHeaderStrategy.ts`, `HeaderStrategyFactory.ts`; refactor the three visitors and `VisitorFactory` to use the strategy. No behaviour change — existing tests must pass unmodified apart from constructor wiring.
 2. **CLI flag.** `--header-style`, `IDocGenOptions.headerStyle`, CLI tests (valid values, invalid value → `InvalidParameterError`, default).
 3. **JSDoc parsing/assembly** (`JsDocHeaderExtract.ts`) with thorough unit tests — see test list below. No LLM involved.
 4. **Prompt + strategy** (`JsDocHeaderStrategy.ts`, new prompt, output validation).

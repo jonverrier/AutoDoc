@@ -26,7 +26,8 @@ module.exports = {
             '**/generate-docs-cli.test.ts',
             '**/VisitorFactory.test.ts',
             '**/DesignContextUtils.test.ts',
-            '**/StripHeaderVisitor.test.ts'
+            '**/StripHeaderVisitor.test.ts',
+            '**/SentinelHeaderStrategy.test.ts'
          ],
          transform: tsJestTransform,
          collectCoverageFrom: ['src/**/*.ts', '!src/**/*.d.ts'],
@@ -48,6 +49,7 @@ module.exports = {
             '**/VisitorFactory.test.ts',
             '**/DesignContextUtils.test.ts',
             '**/StripHeaderVisitor.test.ts',
+            '**/SentinelHeaderStrategy.test.ts',
             '**/DocumentationGenerator.integration.test.ts'
          ],
          transform: tsJestTransform,

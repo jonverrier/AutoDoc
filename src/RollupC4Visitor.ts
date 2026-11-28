@@ -27,7 +27,8 @@ import {
    buildReadmeDatestamp,
    isRollupOutputStale
 } from './C4ReadmeUtils';
-import { extractModuleHeaderBlock, extractModuleHeaderDate } from './ModuleHeaderExtract';
+import { IModuleHeaderStrategy } from './ModuleHeaderStrategy';
+import { SentinelHeaderStrategy } from './SentinelHeaderStrategy';
 import { c4ComponentRollupPromptId, c4ContextRollupPromptId } from './PromptIds';
 import {
    formatDesignContextForPrompt,
@@ -75,6 +76,7 @@ export class RollupC4Visitor implements IDirectoryVisitor {
     * @param promptRepo - IPromptRepository implementation
     * @param diagramTypes - Which diagram types to roll up
     * @param fileSpecs - Source file globs shared with other visitors
+    * @param headerStrategy - Header style used to read root module headers; defaults to the sentinel style
     */
    constructor(
       private readonly fileReader: IFileReader,
@@ -82,7 +84,8 @@ export class RollupC4Visitor implements IDirectoryVisitor {
       private readonly chatDriver: IChatDriver,
       private readonly promptRepo: IPromptRepository,
       private readonly diagramTypes: EC4DiagramType[],
-      fileSpecs: string[]
+      fileSpecs: string[],
+      readonly headerStrategy: IModuleHeaderStrategy = new SentinelHeaderStrategy()
    ) {
       this.fileSpecs = fileSpecs;
    }
@@ -156,8 +159,8 @@ export class RollupC4Visitor implements IDirectoryVisitor {
 
       for (const filePath of this.rootFilePaths) {
          const source = await this.fileReader.readFile(filePath);
-         const header = extractModuleHeaderBlock(source);
-         const date   = extractModuleHeaderDate(source);
+         const header = this.headerStrategy.extractHeader(source);
+         const date   = this.headerStrategy.extractHeaderDate(source);
          if (date) {
             dates.push(date);
          }

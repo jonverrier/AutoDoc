@@ -11,6 +11,7 @@ import { ModuleHeaderVisitor } from '../src/ModuleHeaderVisitor';
 import { C4DiagramVisitor } from '../src/C4DiagramVisitor';
 import { RollupC4Visitor } from '../src/RollupC4Visitor';
 import { StripHeaderVisitor } from '../src/StripHeaderVisitor';
+import { SentinelHeaderStrategy } from '../src/SentinelHeaderStrategy';
 import { EC4DiagramType, EVisitorPriority } from '../src/DocGenTypes';
 import { makeTestDocGenOptions } from './testDocGenOptions';
 
@@ -75,6 +76,20 @@ describe('VisitorFactory.createAll', () => {
       expect(visitors.every(v => !(v instanceof ModuleHeaderVisitor))).toBe(true);
       expect(visitors[0]).toBeInstanceOf(C4DiagramVisitor);
       expect(visitors.map(v => v.priority)).toEqual([EVisitorPriority.kSecond]);
+   });
+
+   it('shares one sentinel header strategy across all header-reading visitors', () => {
+      const visitors = VisitorFactory.createAll(makeTestDocGenOptions({
+         c4DiagramTypes: [EC4DiagramType.kComponent],
+         rollup: true
+      }));
+
+      const header = visitors[0] as ModuleHeaderVisitor;
+      const c4     = visitors[1] as C4DiagramVisitor;
+      const rollup = visitors[2] as RollupC4Visitor;
+      expect(header.headerStrategy).toBeInstanceOf(SentinelHeaderStrategy);
+      expect(c4.headerStrategy).toBe(header.headerStrategy);
+      expect(rollup.headerStrategy).toBe(header.headerStrategy);
    });
 
    it('returns only StripHeaderVisitor in strip mode, without needing OPENAI_API_KEY', () => {

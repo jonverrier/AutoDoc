@@ -43,7 +43,8 @@ import {
    buildReadmeDatestamp,
    isReadmeOutputStale
 } from './C4ReadmeUtils';
-import { extractModuleHeaderBlock } from './ModuleHeaderExtract';
+import { IModuleHeaderStrategy } from './ModuleHeaderStrategy';
+import { SentinelHeaderStrategy } from './SentinelHeaderStrategy';
 
 // Word-count scaling constants for section lengths.
 const C4_INTRO_BASE_WORD_COUNT  = 60;
@@ -71,13 +72,15 @@ export class C4DiagramVisitor implements IDirectoryVisitor {
     * @param chatDriver - IChatDriver implementation (inject mock for tests)
     * @param promptRepo - IPromptRepository implementation (inject mock for tests)
     * @param diagramTypes - Which diagram types to generate
+    * @param headerStrategy - Header style used to read module headers; defaults to the sentinel style
     */
    constructor(
       private readonly fileReader: IFileReader,
       private readonly fileWriter: IFileWriter,
       private readonly chatDriver: IChatDriver,
       private readonly promptRepo: IPromptRepository,
-      private readonly diagramTypes: EC4DiagramType[]
+      private readonly diagramTypes: EC4DiagramType[],
+      readonly headerStrategy: IModuleHeaderStrategy = new SentinelHeaderStrategy()
    ) {}
 
    async visit(directoryPath: string, filePaths: string[], options: IDocGenOptions): Promise<void> {
@@ -107,14 +110,14 @@ export class C4DiagramVisitor implements IDirectoryVisitor {
    }
 
    /**
-    * Reads each file and extracts its StrongAI header block (or falls back to full source).
+    * Reads each file and extracts its module header via the header strategy (or falls back to full source).
     * Returns a single concatenated string used as the LLM prompt input.
     */
    private async collectHeaders(filePaths: string[]): Promise<string> {
       const parts: string[] = [];
       for (const filePath of filePaths) {
          const source = await this.fileReader.readFile(filePath);
-         const header = extractModuleHeaderBlock(source);
+         const header = this.headerStrategy.extractHeader(source);
          const label  = path.basename(filePath);
          parts.push(`### ${label}\n${header}`);
       }
@@ -176,11 +179,11 @@ export class C4DiagramVisitor implements IDirectoryVisitor {
    }
 
    /**
-    * Extracts the StrongAI generated header block from a source file.
-    * Falls back to the full source if no sentinel block is present.
+    * Extracts the module header from a source file using the header strategy.
+    * Falls back to the full source if no header is present.
     */
    extractHeaderBlock(source: string): string {
-      return extractModuleHeaderBlock(source);
+      return this.headerStrategy.extractHeader(source);
    }
 
    /**

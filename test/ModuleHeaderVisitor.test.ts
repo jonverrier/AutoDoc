@@ -92,103 +92,6 @@ describe('ModuleHeaderVisitor', () => {
    afterEach(() => sinon.restore());
 
    // -------------------------------------------------------------------------
-   describe('isStale', () => {
-      it('returns true when headerDate is null (no sentinel)', () => {
-         const visitor = new ModuleHeaderVisitor(makeFileReader(''), makeFileWriter(), makeChatDriver(), makePromptRepo());
-         expect(visitor.isStale(null, makeOptions())).toBe(true);
-      });
-
-      it('returns true when header is older than one week', () => {
-         const visitor = new ModuleHeaderVisitor(makeFileReader(''), makeFileWriter(), makeChatDriver(), makePromptRepo());
-         // jobStartedAt = 2025-01-15, header = 2025-01-01 → 14 days old > 7
-         const old = new Date('2025-01-01');
-         expect(visitor.isStale(old, makeOptions({ timeWindow: ETimeWindow.kOneWeek }))).toBe(true);
-      });
-
-      it('returns false when header is within one week', () => {
-         const visitor = new ModuleHeaderVisitor(makeFileReader(''), makeFileWriter(), makeChatDriver(), makePromptRepo());
-         // jobStartedAt = 2025-01-15, header = 2025-01-12 → 3 days old < 7
-         const recent = new Date('2025-01-12');
-         expect(visitor.isStale(recent, makeOptions({ timeWindow: ETimeWindow.kOneWeek }))).toBe(false);
-      });
-
-      it('returns true when header is older than two weeks', () => {
-         const visitor = new ModuleHeaderVisitor(makeFileReader(''), makeFileWriter(), makeChatDriver(), makePromptRepo());
-         // 20 days old > 14
-         const old = new Date('2024-12-26');
-         expect(visitor.isStale(old, makeOptions({ timeWindow: ETimeWindow.kTwoWeeks }))).toBe(true);
-      });
-
-      it('returns false when header is within two weeks', () => {
-         const visitor = new ModuleHeaderVisitor(makeFileReader(''), makeFileWriter(), makeChatDriver(), makePromptRepo());
-         // 10 days old < 14
-         const recent = new Date('2025-01-05');
-         expect(visitor.isStale(recent, makeOptions({ timeWindow: ETimeWindow.kTwoWeeks }))).toBe(false);
-      });
-
-      it('returns true when header is older than one month', () => {
-         const visitor = new ModuleHeaderVisitor(makeFileReader(''), makeFileWriter(), makeChatDriver(), makePromptRepo());
-         // 31 days old > 30
-         const old = new Date('2024-12-15');
-         expect(visitor.isStale(old, makeOptions({ timeWindow: ETimeWindow.kOneMonth }))).toBe(true);
-      });
-
-      it('returns false when header is within one month', () => {
-         const visitor = new ModuleHeaderVisitor(makeFileReader(''), makeFileWriter(), makeChatDriver(), makePromptRepo());
-         // 20 days old < 30
-         const recent = new Date('2024-12-26');
-         expect(visitor.isStale(recent, makeOptions({ timeWindow: ETimeWindow.kOneMonth }))).toBe(false);
-      });
-   });
-
-   // -------------------------------------------------------------------------
-   describe('extractHeaderDate', () => {
-      it('returns null when no sentinel is present', () => {
-         const visitor = new ModuleHeaderVisitor(makeFileReader(''), makeFileWriter(), makeChatDriver(), makePromptRepo());
-         expect(visitor.extractHeaderDate('// just a comment\nexport const x = 1;')).toBeNull();
-      });
-
-      it('extracts a valid date from a sentinel block', () => {
-         const visitor = new ModuleHeaderVisitor(makeFileReader(''), makeFileWriter(), makeChatDriver(), makePromptRepo());
-         const source  = makeSentinelSource('20250110');
-         const result  = visitor.extractHeaderDate(source);
-         expect(result).not.toBeNull();
-         expect(result!.getFullYear()).toBe(2025);
-         expect(result!.getMonth()).toBe(0);   // January
-         expect(result!.getDate()).toBe(10);
-      });
-
-      it('returns null for a malformed date in the sentinel', () => {
-         const visitor = new ModuleHeaderVisitor(makeFileReader(''), makeFileWriter(), makeChatDriver(), makePromptRepo());
-         const source  = '// ===Start StrongAI Generated Comment (BADDATE)===\n// ===End StrongAI Generated Comment===\n';
-         expect(visitor.extractHeaderDate(source)).toBeNull();
-      });
-
-      it('returns null for an impossible calendar date', () => {
-         const visitor = new ModuleHeaderVisitor(makeFileReader(''), makeFileWriter(), makeChatDriver(), makePromptRepo());
-         const source  = '// ===Start StrongAI Generated Comment (20251399)===\n// ===End StrongAI Generated Comment===\n';
-         expect(visitor.extractHeaderDate(source)).toBeNull();
-      });
-   });
-
-   // -------------------------------------------------------------------------
-   describe('stripGeneratedHeader', () => {
-      it('removes the sentinel block from a source file', () => {
-         const visitor = new ModuleHeaderVisitor(makeFileReader(''), makeFileWriter(), makeChatDriver(), makePromptRepo());
-         const source  = makeSentinelSource('20250110');
-         const stripped = visitor.stripGeneratedHeader(source);
-         expect(stripped).not.toContain('===Start StrongAI Generated Comment');
-         expect(stripped).not.toContain('===End StrongAI Generated Comment===');
-         expect(stripped).toContain('export class MyClass');
-      });
-
-      it('returns the source unchanged when no sentinel is present', () => {
-         const visitor = new ModuleHeaderVisitor(makeFileReader(''), makeFileWriter(), makeChatDriver(), makePromptRepo());
-         expect(visitor.stripGeneratedHeader(SAMPLE_SOURCE)).toBe(SAMPLE_SOURCE);
-      });
-   });
-
-   // -------------------------------------------------------------------------
    describe('insertion placement (@module + copyright + JSDoc)', () => {
       it('inserts after copyright, before JSDoc that documents first export', async () => {
          const source = `/**
@@ -270,27 +173,6 @@ export class AzureOpenAIChatDriver {}
          const second = await regenerate(stale);
 
          expect(second).toBe(first);
-      });
-   });
-
-   // -------------------------------------------------------------------------
-   describe('buildNewHeader', () => {
-      it('wraps the comment in sentinel markers', () => {
-         const visitor = new ModuleHeaderVisitor(makeFileReader(''), makeFileWriter(), makeChatDriver(), makePromptRepo());
-         const date    = new Date('2025-01-15');
-         const header  = visitor.buildNewHeader('Some comment text', date);
-         expect(header).toContain('===Start StrongAI Generated Comment (20250115)===');
-         expect(header).toContain('===End StrongAI Generated Comment===');
-      });
-
-      it('prefixes every comment line with //', () => {
-         const visitor = new ModuleHeaderVisitor(makeFileReader(''), makeFileWriter(), makeChatDriver(), makePromptRepo());
-         const date    = new Date('2025-01-15');
-         const header  = visitor.buildNewHeader('Line one\nLine two', date);
-         const lines   = header.split('\n').filter(l => l.startsWith('// Line'));
-         expect(lines).toHaveLength(2);
-         expect(lines[0]).toBe('// Line one');
-         expect(lines[1]).toBe('// Line two');
       });
    });
 
