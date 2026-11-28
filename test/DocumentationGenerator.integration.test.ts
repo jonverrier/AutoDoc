@@ -598,8 +598,7 @@ describe('DocumentationGenerator integration', () => {
 
          expect((second.getConstrainedModelResponse as sinon.SinonStub).callCount).toBe(0);
          expect(promptsContaining(second, '<moduleHeaders>')).toHaveLength(0);
-         // The root rollup is not asserted here: with day-granular datestamps it is regenerated
-         // on a same-day rerun (see "Known issues" in PLAN.JsDocHeaders.md).
+         expect(promptsContaining(second, '<subdirectorySummaries>')).toHaveLength(0);
          for (const file of [ROOT_INDEX, SERVICE_FILE, REPO_FILE]) {
             expect(tree.files[file]).toBe(afterFirst[file]);
          }
@@ -616,6 +615,18 @@ describe('DocumentationGenerator integration', () => {
          const constrained = second.getConstrainedModelResponse as sinon.SinonStub;
          expect(constrained.callCount).toBe(1);
          expect(constrained.firstCall.args[1]).toContain('export class ExerciseRepository');
+      });
+
+      it('regenerates the root rollup when a root file header changes', async () => {
+         const tree = makeTree();
+         await runPipeline(tree, makeDriver(), treeOptions());
+         tree.files[ROOT_INDEX] = tree.files[ROOT_INDEX].replace("export * from", "export * as svc from");
+
+         const second = makeDriver();
+         await runPipeline(tree, second, treeOptions());
+
+         expect((second.getConstrainedModelResponse as sinon.SinonStub).callCount).toBe(1);
+         expect(promptsContaining(second, '<subdirectorySummaries>')).toHaveLength(1);
       });
 
       it('changes nothing and calls no LLM in dry-run mode, logging the reason per file', async () => {

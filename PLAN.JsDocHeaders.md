@@ -133,7 +133,7 @@ export interface IModuleHeaderStrategy {
    readonly promptId: string;
    /** Header text fed to C4 / rollup prompts. Falls back to full source. */
    extractHeader(source: string): string;
-   /** Date of last generation, or null. Used by rollup staleness. */
+   /** Date of last generation, or null. (No longer used by rollup staleness.) */
    extractHeaderDate(source: string): Date | null;
    /** Null when fresh; otherwise why regeneration is needed. */
    staleReason(source: string, options: IDocGenOptions): EHeaderStaleReason | null;
@@ -248,7 +248,7 @@ Step 1 is a safe, independently mergeable refactor.
 
 ## Known issues
 
-- **Root rollup regenerates more often than needed (both header styles).** `isRollupOutputStale()` treats the rollup as stale when any child README or root header date is on or after the rollup's own date. Datestamps are whole days and children are written in the same run as the rollup, so every rerun on that day, and the first run on a later day, regenerates the rollup (one extra LLM call per diagram type) before it settles. Possible fixes: finer-grained datestamps (a change to the README datestamp contract), or comparing a hash of the rollup inputs instead of dates.
+- ~~**Root rollup regenerates more often than needed (both header styles).**~~ *Fixed.* `isRollupOutputStale()` compared day-granular dates with `>=`, so a rerun on the same day as the subdirectory READMEs always regenerated the rollup. The rollup README now carries a `<!-- StrongAIAutoDoc rollup inputs <hash> -->` line under its datestamp, and is regenerated only when it is missing, older than the time window, has no inputs stamp, or the hash of its inputs (diagram type, subdirectory summaries, root module headers, design context) has changed. Design file modification times are no longer used. Existing rollups without the stamp are regenerated once.
 
 ## Risks and mitigations
 

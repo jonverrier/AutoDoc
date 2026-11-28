@@ -62,7 +62,7 @@ Output filenames come from `IDocGenOptions.componentOutputFile` and `contextOutp
 | Flat tree (no nested matching sources) | Per-directory C4 at root; rollup skipped |
 | Nested tree + `--rollup` | Subdirs get per-directory C4; root READMEs are rollup-only |
 | Rollup input | Subdirectory README content + root module headers (`(root)` section) + optional design intent |
-| Rollup staleness | Use `isRollupOutputStale()` — includes design file mtime when available |
+| Rollup staleness | `isRollupOutputStale()`: regenerate when the root README is missing, older than the time window, has no `<!-- StrongAIAutoDoc rollup inputs … -->` stamp, or its stamp differs from `computeRollupInputsHash()` over diagram type, subdirectory summaries, root module headers and design context |
 
 Do not write per-directory root C4 and rollup root C4 in the same run for nested trees.
 

@@ -25,6 +25,8 @@ import {
 import {
    getC4OutputFilename,
    buildReadmeDatestamp,
+   buildRollupInputsStamp,
+   computeRollupInputsHash,
    isRollupOutputStale
 } from './C4ReadmeUtils';
 import { IModuleHeaderStrategy } from './ModuleHeaderStrategy';
@@ -118,7 +120,7 @@ export class RollupC4Visitor implements IDirectoryVisitor {
          return;
       }
 
-      const { rootModuleHeaders, rootModuleHeaderDates } = await this.collectRootModuleHeaders();
+      const rootModuleHeaders = await this.collectRootModuleHeaders();
       const designContext = await this.loadDesignContextForRollup(options);
 
       for (const diagramType of this.diagramTypes) {
@@ -127,7 +129,6 @@ export class RollupC4Visitor implements IDirectoryVisitor {
             diagramType,
             options,
             rootModuleHeaders,
-            rootModuleHeaderDates,
             designContext
          );
       }
@@ -146,41 +147,24 @@ export class RollupC4Visitor implements IDirectoryVisitor {
       return { introWords, detailWords };
    }
 
-   private async collectRootModuleHeaders(): Promise<{
-      rootModuleHeaders: string;
-      rootModuleHeaderDates: Date[];
-   }> {
+   private async collectRootModuleHeaders(): Promise<string> {
       if (this.rootFilePaths.length === 0) {
-         return { rootModuleHeaders: '', rootModuleHeaderDates: [] };
+         return '';
       }
 
       const parts: string[] = [];
-      const dates: Date[] = [];
-
       for (const filePath of this.rootFilePaths) {
          const source = await this.fileReader.readFile(filePath);
-         const header = this.headerStrategy.extractHeader(source);
-         const date   = this.headerStrategy.extractHeaderDate(source);
-         if (date) {
-            dates.push(date);
-         }
-         parts.push(`### ${path.basename(filePath)}\n${header}`);
+         parts.push(`### ${path.basename(filePath)}\n${this.headerStrategy.extractHeader(source)}`);
       }
 
-      const rootModuleHeaders = parts.length > 0
+      return parts.length > 0
          ? `## ${ROOT_MODULE_HEADERS_SECTION}\n${parts.join('\n\n')}`
          : '';
-
-      return { rootModuleHeaders, rootModuleHeaderDates: dates };
    }
 
    private async loadDesignContextForRollup(options: IDocGenOptions): Promise<IDesignContext | null> {
-      return loadDesignContext(
-         this.fileReader,
-         options.rootDir,
-         options.designFile,
-         this.fileReader.getFileModifiedTime?.bind(this.fileReader)
-      );
+      return loadDesignContext(this.fileReader, options.rootDir, options.designFile);
    }
 
    private async generateRollup(
@@ -188,7 +172,6 @@ export class RollupC4Visitor implements IDirectoryVisitor {
       diagramType: EC4DiagramType,
       options: IDocGenOptions,
       rootModuleHeaders: string,
-      rootModuleHeaderDates: Date[],
       designContext: IDesignContext | null
    ): Promise<void> {
       const entries = this.accumulated.filter(entry => entry.diagramType === diagramType);
@@ -204,15 +187,18 @@ export class RollupC4Visitor implements IDirectoryVisitor {
          // File does not exist yet.
       }
 
-      const childContents = entries.map(entry => entry.content);
       const designContextForPrompt = formatDesignContextForPrompt(designContext);
-      if (!isRollupOutputStale(
-         existingContent,
-         childContents,
-         rootModuleHeaderDates,
-         options,
-         designContext?.modifiedAt ?? null
-      )) {
+      const subdirectorySummaries = entries
+         .map(entry => `## ${entry.relativeDir}\n${entry.content}`)
+         .join('\n\n');
+      // Regenerate only when what the rollup summarises has changed (or the time window has expired).
+      const inputsHash = computeRollupInputsHash([
+         diagramType,
+         subdirectorySummaries,
+         rootModuleHeaders,
+         designContextForPrompt
+      ]);
+      if (!isRollupOutputStale(existingContent, inputsHash, options)) {
          return;
       }
 
@@ -227,9 +213,6 @@ export class RollupC4Visitor implements IDirectoryVisitor {
          throw new InvalidOperationError(`Prompt not found: ${promptId}`);
       }
 
-      const subdirectorySummaries = entries
-         .map(entry => `## ${entry.relativeDir}\n${entry.content}`)
-         .join('\n\n');
       const inputSectionCount = entries.length
          + (rootModuleHeaders ? 1 : 0)
          + (designContextForPrompt ? 1 : 0);
@@ -249,6 +232,9 @@ export class RollupC4Visitor implements IDirectoryVisitor {
          EVerbosity.kMedium
       );
 
-      await this.fileWriter.writeFile(outputPath, buildReadmeDatestamp(options.jobStartedAt) + generated);
+      await this.fileWriter.writeFile(
+         outputPath,
+         buildReadmeDatestamp(options.jobStartedAt) + buildRollupInputsStamp(inputsHash) + generated
+      );
    }
 }

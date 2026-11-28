@@ -69,7 +69,7 @@ export function formatDesignContextForPrompt(design: IDesignContext | null): str
  * @param fileReader - IFileReader implementation
  * @param rootDir - Scan root directory
  * @param explicitDesignFile - Optional explicit design file path
- * @param getModifiedTime - Optional callback returning file mtime for staleness checks
+ * @param getModifiedTime - Optional callback returning file mtime, recorded in the result for callers that want it
  */
 export async function loadDesignContext(
    fileReader: IFileReader,

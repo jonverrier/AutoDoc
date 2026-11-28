@@ -138,7 +138,7 @@ export interface IFileReader {
 
    /**
     * Returns the last-modified time for a file, or null when unavailable.
-    * Optional; production readers implement this for rollup staleness checks.
+    * Optional; not used for staleness (rollup freshness is based on a hash of its inputs).
     * @param filePath - Absolute path to the file
     */
    getFileModifiedTime?(filePath: string): Promise<Date | null>;
