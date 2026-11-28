@@ -123,7 +123,7 @@ Pure types, constants, and parsing helpers with **no imports from visitors, trav
 | `PromptIds.ts` | UUID constants for prompt lookup |
 | `Prompts.json` | In-memory prompt templates (copied to `dist/` at build) |
 | `ModuleHeaderExtract.ts` | Sentinel constants, extract/strip/build helpers for source header blocks |
-| `ModuleHeaderStrategy.ts` | `IModuleHeaderStrategy` (find, date, staleness, prompt parameters and write-back for a header style), `EHeaderStyle`, `EHeaderStaleReason` |
+| `ModuleHeaderStrategy.ts` | `IModuleHeaderStrategy` (find, date, staleness, prompt parameters and write-back for a header style), `EHeaderStaleReason`. `EHeaderStyle` lives in `DocGenTypes` because `IDocGenOptions.headerStyle` uses it |
 | `SentinelHeaderStrategy.ts` | Sentinel-style strategy (default): wraps `ModuleHeaderExtract` and owns the header insertion point |
 | `HeaderStrategyFactory.ts` | Creates the strategy for an `EHeaderStyle` (exhaustive switch) |
 | `C4ReadmeUtils.ts` | Output filenames, validation, README datestamp, staleness helpers (`isArtifactDateStale`, `isReadmeOutputStale`) |

@@ -1,6 +1,6 @@
 # Plan: JSDoc Module Header Strategy
 
-Status: **steps 0 (strip mode) and 1 (strategy interface) implemented; remaining steps proposed**. Implementation-ready plan for adding a second, JSDoc-native module header mode alongside the existing sentinel mode.
+Status: **steps 0 (strip mode), 1 (strategy interface) and 2 (`--header-style` flag) implemented; remaining steps proposed**. Implementation-ready plan for adding a second, JSDoc-native module header mode alongside the existing sentinel mode.
 
 ---
 
@@ -117,7 +117,7 @@ Pure parsing/formatting, no LLM or I/O — keeps visitors importing Layer 1 only
 
 | Module | Contents |
 |--------|----------|
-| `ModuleHeaderStrategy.ts` | `IModuleHeaderStrategy` interface, `EHeaderStyle` enum (`kSentinel`, `kJsDoc`), `EHeaderStaleReason` |
+| `ModuleHeaderStrategy.ts` | `IModuleHeaderStrategy` interface, `EHeaderStaleReason` (`EHeaderStyle` is in `DocGenTypes`) |
 | `SentinelHeaderStrategy.ts` | Thin adapter over existing `ModuleHeaderExtract.ts` (unchanged) |
 | `JsDocHeaderExtract.ts` | Find/parse module JSDoc block, split description/tags, parse `@autodoc`, compute hashes, assemble block |
 | `JsDocHeaderStrategy.ts` | Implements interface on top of `JsDocHeaderExtract` |
@@ -150,7 +150,7 @@ Whether to call `getModelResponse` or `getModelResponseWithForcedTools` is decid
 
 | Module | Change |
 |--------|--------|
-| `DocGenTypes.ts` | Add `headerStyle: EHeaderStyle` to `IDocGenOptions` (or import enum from strategy module) |
+| `DocGenTypes.ts` | `EHeaderStyle` enum and `headerStyle: EHeaderStyle` in `IDocGenOptions` (the enum lives here to avoid a circular import) |
 | `generate-docs-cli.ts` | Parse `--header-style sentinel\|jsdoc`, default `sentinel`; usage text; summary log line |
 | `VisitorFactory.ts` | Build strategy once via `HeaderStrategyFactory`, inject into all three visitors |
 | `ModuleHeaderVisitor.ts` | Delegate staleness, prompt params and apply to strategy. Insertion-point logic moves into `SentinelHeaderStrategy` |
@@ -204,7 +204,7 @@ auto-doc --dir ./src --files "*.ts" "*.tsx" --strip-headers --dry-run  # list fi
 
 0. **Strip mode.** *(Done.)* It doesn't depend on the strategy work and can be merged first: `StripHeaderVisitor`, a `stripHeaders` option, CLI parsing and validation, factory wiring without a chat driver, and a whitespace tidy in `ModuleHeaderExtract`. About half a day including tests.
 1. **Interface + sentinel adapter.** *(Done. `EHeaderStyle` has only `kSentinel` for now; `kJsDoc` is added with its strategy. Visitor constructors take the strategy as an optional last argument that defaults to sentinel. The sentinel-only visitor helpers and their tests moved to `SentinelHeaderStrategy`.)* Add `ModuleHeaderStrategy.ts`, `SentinelHeaderStrategy.ts`, `HeaderStrategyFactory.ts`; refactor the three visitors and `VisitorFactory` to use the strategy. No behaviour change — existing tests must pass unmodified apart from constructor wiring.
-2. **CLI flag.** `--header-style`, `IDocGenOptions.headerStyle`, CLI tests (valid values, invalid value → `InvalidParameterError`, default).
+2. **CLI flag.** *(Done. Only `sentinel` is accepted for now; `jsdoc` is rejected as an unknown value until step 4 adds `EHeaderStyle.kJsDoc` and its CLI name. `--header-style` cannot be combined with `--strip-headers`.)* `--header-style`, `IDocGenOptions.headerStyle`, CLI tests (valid values, invalid value → `InvalidParameterError`, default).
 3. **JSDoc parsing/assembly** (`JsDocHeaderExtract.ts`) with thorough unit tests — see test list below. No LLM involved.
 4. **Prompt + strategy** (`JsDocHeaderStrategy.ts`, new prompt, output validation).
 5. **Integration tests** through `DirectoryTreeTraverser` with mocked chat driver for `jsdoc` mode, including rollup.

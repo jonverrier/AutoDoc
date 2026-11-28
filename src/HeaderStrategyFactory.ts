@@ -6,7 +6,8 @@
 
 import { InvalidParameterError } from '@jonverrier/prompt-repository';
 
-import { EHeaderStyle, IModuleHeaderStrategy } from './ModuleHeaderStrategy';
+import { EHeaderStyle } from './DocGenTypes';
+import { IModuleHeaderStrategy } from './ModuleHeaderStrategy';
 import { SentinelHeaderStrategy } from './SentinelHeaderStrategy';
 
 /**

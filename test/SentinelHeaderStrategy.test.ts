@@ -7,8 +7,8 @@
 import { expect } from 'expect';
 
 import { InvalidParameterError } from '@jonverrier/prompt-repository';
-import { ETimeWindow, IDocGenOptions } from '../src/DocGenTypes';
-import { EHeaderStaleReason, EHeaderStyle } from '../src/ModuleHeaderStrategy';
+import { EHeaderStyle, ETimeWindow, IDocGenOptions } from '../src/DocGenTypes';
+import { EHeaderStaleReason } from '../src/ModuleHeaderStrategy';
 import { SentinelHeaderStrategy, findSentinelInsertionPoint } from '../src/SentinelHeaderStrategy';
 import { HeaderStrategyFactory } from '../src/HeaderStrategyFactory';
 import { moduleHeaderCommentPromptId } from '../src/PromptIds';

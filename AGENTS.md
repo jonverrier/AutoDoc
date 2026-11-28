@@ -27,7 +27,7 @@ src/
   DesignContextUtils.ts     Design.md/DESIGN.md discovery for rollup context
   C4ReadmeUtils.ts          Output filenames, datestamp/staleness helpers
   ModuleHeaderExtract.ts    Header block extraction from .ts sources
-  ModuleHeaderStrategy.ts   IModuleHeaderStrategy contract, EHeaderStyle
+  ModuleHeaderStrategy.ts   IModuleHeaderStrategy contract (EHeaderStyle is in DocGenTypes)
   SentinelHeaderStrategy.ts Default sentinel-style header strategy
   HeaderStrategyFactory.ts  Creates the strategy for an EHeaderStyle
   DocGenTypes.ts            Shared interfaces and enums
@@ -48,6 +48,8 @@ Execution order per directory (ascending priority):
 **Strip mode** (`--strip-headers`): `VisitorFactory` registers only `StripHeaderVisitor` and creates no chat driver, so no `OPENAI_API_KEY` is needed. It removes sentinel blocks with `removeModuleHeaderBlocks()`, which also undoes the blank lines that insertion added. It skips files without blocks, leaves files with an unclosed sentinel untouched, and honours `--dry-run`. It cannot be combined with diagram, rollup or `--skip-headers` flags; time-window flags are ignored.
 
 Before traversal, when `--rollup` is set, `detectSubdirectorySources()` sets `IDocGenOptions.hasSubdirectorySources`.
+
+The header style comes from `--header-style` (`IDocGenOptions.headerStyle`, default `sentinel`). `VisitorFactory` passes `HeaderStrategyFactory.create(options.headerStyle)` to every header-using visitor. CLI names are mapped in `HEADER_STYLE_CLI_NAMES`, which must cover every `EHeaderStyle`.
 
 Output filenames come from `IDocGenOptions.componentOutputFile` and `contextOutputFile` (defaults in `DEFAULT_C4_OUTPUT_FILES`, validated by `validateC4OutputFilename()`).
 

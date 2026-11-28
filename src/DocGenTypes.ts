@@ -38,6 +38,14 @@ export enum EC4DiagramType {
 }
 
 /**
+ * Supported module header styles.
+ * kSentinel: LLM text in `//` lines between StrongAI sentinel markers (default).
+ */
+export enum EHeaderStyle {
+   kSentinel = 'kSentinel'
+}
+
+/**
  * Priority order for directory visitors. Lower number = runs first.
  * kFirst: module header comment visitor
  * kSecond: C4 diagram visitor (runs after headers are up-to-date)
@@ -63,6 +71,7 @@ export enum EVisitorPriority {
  * @property dryRun - When true, log planned updates without LLM calls or file writes
  * @property skipHeaders - When true, omit ModuleHeaderVisitor (diagrams-only mode)
  * @property stripHeaders - When true, run only StripHeaderVisitor to remove legacy sentinel headers (no LLM)
+ * @property headerStyle - Module header style used to write and read headers
  * @property designFile - Optional explicit human-authored design intent file for rollup context
  */
 export interface IDocGenOptions {
@@ -78,6 +87,7 @@ export interface IDocGenOptions {
    dryRun: boolean;
    skipHeaders: boolean;
    stripHeaders: boolean;
+   headerStyle: EHeaderStyle;
    designFile?: string;
 }
 

@@ -6,7 +6,7 @@
  */
 // Copyright (c) 2025, 2026 Jon Verrier
 
-import { IDocGenOptions } from './DocGenTypes';
+import { EHeaderStyle, IDocGenOptions } from './DocGenTypes';
 import { isArtifactDateStale } from './C4ReadmeUtils';
 import {
    buildModuleHeaderBlock,
@@ -14,7 +14,7 @@ import {
    extractModuleHeaderDate,
    stripModuleHeaderBlocks
 } from './ModuleHeaderExtract';
-import { EHeaderStaleReason, EHeaderStyle, IModuleHeaderStrategy } from './ModuleHeaderStrategy';
+import { EHeaderStaleReason, IModuleHeaderStrategy } from './ModuleHeaderStrategy';
 import { moduleHeaderCommentPromptId } from './PromptIds';
 
 // Regex to find the first JSDoc block containing @module (from /** to */).

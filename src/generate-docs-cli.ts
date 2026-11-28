@@ -8,7 +8,7 @@
 // Copyright (c) 2025, 2026 Jon Verrier
 
 import { InvalidParameterError } from '@jonverrier/prompt-repository';
-import { ETimeWindow, EC4DiagramType, IDocGenOptions } from './DocGenTypes';
+import { ETimeWindow, EC4DiagramType, EHeaderStyle, IDocGenOptions } from './DocGenTypes';
 import { VisitorFactory } from './VisitorFactory';
 import {
    DirectoryTreeTraverser,
@@ -23,6 +23,29 @@ import {
 
 /** Placeholder time window for strip mode, which does not use one. */
 const STRIP_MODE_TIME_WINDOW = ETimeWindow.kOneMonth;
+
+/** CLI names for each header style. Must cover every EHeaderStyle. */
+const HEADER_STYLE_CLI_NAMES: Record<EHeaderStyle, string> = {
+   [EHeaderStyle.kSentinel]: 'sentinel'
+};
+
+/** Header style used when --header-style is not given. */
+const DEFAULT_HEADER_STYLE = EHeaderStyle.kSentinel;
+
+/**
+ * Maps a --header-style CLI value to its EHeaderStyle.
+ * @param value - CLI value, e.g. "sentinel"
+ * @returns The matching header style
+ */
+function parseHeaderStyle(value: string): EHeaderStyle {
+   const entries = Object.entries(HEADER_STYLE_CLI_NAMES) as [EHeaderStyle, string][];
+   const match = entries.find(([, name]) => name === value);
+   if (!match) {
+      const valid = entries.map(([, name]) => name).join(', ');
+      throw new InvalidParameterError(`--header-style must be one of: ${valid}; got: ${value}`);
+   }
+   return match[0];
+}
 
 /**
  * Prints usage information to stdout.
@@ -54,7 +77,10 @@ function printUsage(): void {
    console.log('  --strip-headers      Remove StrongAI generated header blocks from source files.');
    console.log('                       No LLM calls and no OPENAI_API_KEY needed. Combine with --dry-run');
    console.log('                       to list files only. Cannot be used with diagram, rollup or');
-   console.log('                       --skip-headers flags; time-window flags are ignored.');
+   console.log('                       --skip-headers or --header-style flags; time-window flags are ignored.');
+   console.log('');
+   console.log('Header style (optional):');
+   console.log(`  --header-style <style>   Module header style: ${Object.values(HEADER_STYLE_CLI_NAMES).join(' | ')} (default: ${HEADER_STYLE_CLI_NAMES[DEFAULT_HEADER_STYLE]})`);
    console.log('');
    console.log('Output filenames (optional):');
    console.log(`  --component-file <name>  Component doc basename (default: ${DEFAULT_C4_OUTPUT_FILES.kComponent})`);
@@ -80,6 +106,7 @@ export function parseArgs(args: string[] = process.argv.slice(2)): IDocGenOption
    let dryRun = false;
    let skipHeaders = false;
    let stripHeaders = false;
+   let headerStyle: EHeaderStyle | undefined;
    let componentOutputFile = DEFAULT_C4_OUTPUT_FILES[EC4DiagramType.kComponent];
    let contextOutputFile   = DEFAULT_C4_OUTPUT_FILES[EC4DiagramType.kContext];
    let designFile: string | undefined;
@@ -147,6 +174,13 @@ export function parseArgs(args: string[] = process.argv.slice(2)): IDocGenOption
             stripHeaders = true;
             break;
 
+         case '--header-style':
+            if (i + 1 >= args.length) {
+               throw new InvalidParameterError('--header-style requires a style argument');
+            }
+            headerStyle = parseHeaderStyle(args[++i]);
+            break;
+
          case '--component-file':
             if (i + 1 >= args.length) {
                throw new InvalidParameterError('--component-file requires a filename argument');
@@ -191,6 +225,9 @@ export function parseArgs(args: string[] = process.argv.slice(2)): IDocGenOption
       if (skipHeaders) {
          throw new InvalidParameterError('--strip-headers cannot be combined with --skip-headers');
       }
+      if (headerStyle !== undefined) {
+         throw new InvalidParameterError('--strip-headers cannot be combined with --header-style');
+      }
    } else {
       if (timeWindowFlags.length === 0) {
          throw new InvalidParameterError('Exactly one time-window flag is required: --one-week, --two-weeks, or --one-month');
@@ -226,6 +263,7 @@ export function parseArgs(args: string[] = process.argv.slice(2)): IDocGenOption
       dryRun,
       skipHeaders,
       stripHeaders,
+      headerStyle: headerStyle ?? DEFAULT_HEADER_STYLE,
       designFile
    };
 }
@@ -262,6 +300,7 @@ async function main(): Promise<void> {
    console.log(`File specs: ${options.fileSpecs.join(', ')}`);
    if (!options.stripHeaders) {
       console.log(`Time window: ${options.timeWindow}`);
+      console.log(`Header style: ${HEADER_STYLE_CLI_NAMES[options.headerStyle]}`);
    }
    if (options.c4DiagramTypes.length > 0) {
       console.log(`C4 diagram types: ${options.c4DiagramTypes.join(', ')}`);

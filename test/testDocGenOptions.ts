@@ -4,7 +4,7 @@
  */
 // Copyright (c) 2025, 2026 Jon Verrier
 
-import { EC4DiagramType, ETimeWindow, IDocGenOptions } from '../src/DocGenTypes';
+import { EC4DiagramType, EHeaderStyle, ETimeWindow, IDocGenOptions } from '../src/DocGenTypes';
 import { DEFAULT_C4_OUTPUT_FILES } from '../src/C4ReadmeUtils';
 
 /**
@@ -26,6 +26,7 @@ export function makeTestDocGenOptions(overrides?: Partial<IDocGenOptions>): IDoc
       dryRun: false,
       skipHeaders: false,
       stripHeaders: false,
+      headerStyle: EHeaderStyle.kSentinel,
       ...overrides
    };
 }

@@ -31,7 +31,6 @@ import { C4DiagramVisitor } from './C4DiagramVisitor';
 import { RollupC4Visitor } from './RollupC4Visitor';
 import { StripHeaderVisitor } from './StripHeaderVisitor';
 import { HeaderStrategyFactory } from './HeaderStrategyFactory';
-import { EHeaderStyle } from './ModuleHeaderStrategy';
 import typedPrompts from './Prompts.json';
 
 /**
@@ -89,7 +88,7 @@ export class VisitorFactory {
       const promptRepo = new PromptInMemoryRepository(typedPrompts as IPrompt[]);
       const chatDriver = new ChatDriverFactory().create(EModel.kLarge, EModelProvider.kOpenAI);
       // One strategy instance is shared so every visitor reads and writes the same header style.
-      const headerStrategy = HeaderStrategyFactory.create(EHeaderStyle.kSentinel);
+      const headerStrategy = HeaderStrategyFactory.create(options.headerStyle);
 
       const visitors: IDirectoryVisitor[] = [];
 

@@ -12,7 +12,7 @@ import { C4DiagramVisitor } from '../src/C4DiagramVisitor';
 import { RollupC4Visitor } from '../src/RollupC4Visitor';
 import { StripHeaderVisitor } from '../src/StripHeaderVisitor';
 import { SentinelHeaderStrategy } from '../src/SentinelHeaderStrategy';
-import { EC4DiagramType, EVisitorPriority } from '../src/DocGenTypes';
+import { EC4DiagramType, EHeaderStyle, EVisitorPriority } from '../src/DocGenTypes';
 import { makeTestDocGenOptions } from './testDocGenOptions';
 
 describe('VisitorFactory.createAll', () => {
@@ -90,6 +90,11 @@ describe('VisitorFactory.createAll', () => {
       expect(header.headerStrategy).toBeInstanceOf(SentinelHeaderStrategy);
       expect(c4.headerStrategy).toBe(header.headerStrategy);
       expect(rollup.headerStrategy).toBe(header.headerStrategy);
+   });
+
+   it('creates the header strategy named by options.headerStyle', () => {
+      const visitors = VisitorFactory.createAll(makeTestDocGenOptions({ headerStyle: EHeaderStyle.kSentinel }));
+      expect((visitors[0] as ModuleHeaderVisitor).headerStrategy.style).toBe(EHeaderStyle.kSentinel);
    });
 
    it('returns only StripHeaderVisitor in strip mode, without needing OPENAI_API_KEY', () => {

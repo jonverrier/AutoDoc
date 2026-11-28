@@ -7,15 +7,7 @@
  */
 // Copyright (c) 2025, 2026 Jon Verrier
 
-import { IDocGenOptions } from './DocGenTypes';
-
-/**
- * Supported module header styles.
- * kSentinel: LLM text in `//` lines between StrongAI sentinel markers.
- */
-export enum EHeaderStyle {
-   kSentinel = 'kSentinel'
-}
+import { EHeaderStyle, IDocGenOptions } from './DocGenTypes';
 
 /**
  * Why a module header needs regenerating.

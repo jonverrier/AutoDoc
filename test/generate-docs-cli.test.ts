@@ -6,7 +6,7 @@
 
 import { expect } from 'expect';
 import { InvalidParameterError } from '@jonverrier/prompt-repository';
-import { EC4DiagramType, ETimeWindow } from '../src/DocGenTypes';
+import { EC4DiagramType, EHeaderStyle, ETimeWindow } from '../src/DocGenTypes';
 import { DEFAULT_C4_OUTPUT_FILES } from '../src/C4ReadmeUtils';
 import { parseArgs } from '../src/generate-docs-cli';
 
@@ -178,6 +178,31 @@ describe('generate-docs-cli.parseArgs', () => {
          '--strip-headers',
          ...extra
       ])).toThrow(InvalidParameterError);
+   });
+
+   it('defaults --header-style to sentinel', () => {
+      const options = parseArgs(['--dir', './src', '--files', '*.ts', '--one-week']);
+      expect(options.headerStyle).toBe(EHeaderStyle.kSentinel);
+   });
+
+   it('parses --header-style sentinel', () => {
+      const options = parseArgs(['--dir', './src', '--files', '*.ts', '--one-week', '--header-style', 'sentinel']);
+      expect(options.headerStyle).toBe(EHeaderStyle.kSentinel);
+   });
+
+   it.each([['jsdoc'], ['Sentinel'], ['']])('rejects unknown --header-style value %p', (value: string) => {
+      expect(() => parseArgs(['--dir', './src', '--files', '*.ts', '--one-week', '--header-style', value]))
+         .toThrow(InvalidParameterError);
+   });
+
+   it('rejects --header-style without a value', () => {
+      expect(() => parseArgs(['--dir', './src', '--files', '*.ts', '--one-week', '--header-style']))
+         .toThrow(InvalidParameterError);
+   });
+
+   it('rejects --strip-headers combined with --header-style', () => {
+      expect(() => parseArgs(['--dir', './src', '--files', '*.ts', '--strip-headers', '--header-style', 'sentinel']))
+         .toThrow(InvalidParameterError);
    });
 
    it('still requires --dir and --files in strip mode', () => {
