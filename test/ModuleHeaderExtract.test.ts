@@ -136,7 +136,7 @@ describe('ModuleHeaderExtract contract', () => {
          expect(stripped).toContain('export class MyClass');
       });
 
-      it('removes merged JSDoc sentinel from the JSDoc close marker onward', () => {
+      it('removes a merged sentinel but keeps the JSDoc close marker on its line', () => {
          const source = [
             '/**',
             ' * @module Example',
@@ -147,11 +147,25 @@ describe('ModuleHeaderExtract contract', () => {
             SAMPLE_TAIL
          ].join('\n');
          const stripped = stripModuleHeaderBlocks(source);
-         expect(stripped).not.toContain('===Start StrongAI Generated Comment');
-         expect(stripped).not.toContain(SENTINEL_CLOSE);
-         expect(stripped).toContain('* @module Example');
-         expect(stripped).not.toContain('*/');
-         expect(stripped).toContain('export class MyClass');
+         expect(stripped).toBe(['/**', ' * @module Example', ' */', SAMPLE_TAIL].join('\n'));
+      });
+
+      it('keeps the JSDoc close marker when the sentinel follows it with no space', () => {
+         const source = [
+            '/**',
+            ' * @module Example',
+            ' */// ===Start StrongAI Generated Comment (20250110)===',
+            '// Summary.',
+            SENTINEL_CLOSE,
+            SAMPLE_TAIL
+         ].join('\n');
+         const stripped = stripModuleHeaderBlocks(source);
+         expect(stripped).toBe(['/**', ' * @module Example', ' */', SAMPLE_TAIL].join('\n'));
+      });
+
+      it('leaves source unchanged when an opening sentinel is unclosed', () => {
+         const source = `${SENTINEL_OPEN_PREFIX}20250110${SENTINEL_OPEN_SUFFIX}\n// orphan\n${SAMPLE_TAIL}`;
+         expect(stripModuleHeaderBlocks(source)).toBe(source);
       });
    });
 

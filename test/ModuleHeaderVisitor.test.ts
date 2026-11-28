@@ -227,6 +227,53 @@ export class AzureOpenAIChatDriver {}
    });
 
    // -------------------------------------------------------------------------
+   describe('regeneration (strip then insert)', () => {
+      const MODULE_SOURCE = [
+         '/**',
+         ' * @module Example',
+         ' * Hand-written description.',
+         ' */',
+         '// Copyright (c) 2025, 2026 Jon Verrier',
+         '',
+         "import { something } from 'somewhere';",
+         'export class MyClass {}',
+         ''
+      ].join('\n');
+
+      async function regenerate(source: string): Promise<string> {
+         const writer = makeFileWriter();
+         const visitor = new ModuleHeaderVisitor(makeFileReader(source), writer, makeChatDriver(), makePromptRepo());
+         await visitor.visit('/root', ['/root/Example.ts'], makeOptions());
+         return (writer.writeFile as sinon.SinonStub).firstCall.args[1] as string;
+      }
+
+      it('keeps the @module JSDoc closed when a stale sentinel was merged onto its close line', async () => {
+         const merged = MODULE_SOURCE.replace(
+            ' */\n',
+            ' */ // ===Start StrongAI Generated Comment (20240101)===\n// Old summary.\n// ===End StrongAI Generated Comment===\n'
+         );
+
+         const written = await regenerate(merged);
+
+         expect(written).toContain(' * Hand-written description.\n */\n// Copyright');
+         expect(written).not.toContain('Old summary.');
+         expect(written).toContain(`// ${FAKE_COMMENT}`);
+         // Exactly one JSDoc opener and one closer in the preamble module block.
+         expect(written.match(/\/\*\*/g)).toHaveLength(1);
+         expect(written.match(/\*\//g)).toHaveLength(1);
+      });
+
+      it('does not accumulate blank lines across repeated regenerations', async () => {
+         const first = await regenerate(MODULE_SOURCE);
+         // Back-date the header so the second run treats it as stale.
+         const stale = first.replace(/Comment \(\d{8}\)/, 'Comment (20240101)');
+         const second = await regenerate(stale);
+
+         expect(second).toBe(first);
+      });
+   });
+
+   // -------------------------------------------------------------------------
    describe('buildNewHeader', () => {
       it('wraps the comment in sentinel markers', () => {
          const visitor = new ModuleHeaderVisitor(makeFileReader(''), makeFileWriter(), makeChatDriver(), makePromptRepo());

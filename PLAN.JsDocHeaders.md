@@ -185,7 +185,7 @@ auto-doc --dir ./src --files "*.ts" "*.tsx" --strip-headers --dry-run  # list fi
 **Behaviour**
 
 - A new `StripHeaderVisitor` (Layer 3, priority `kFirst`) is chosen by `VisitorFactory` when `options.stripHeaders` is set. It is the only visitor in the run.
-- It calls a new `removeModuleHeaderBlocks()` in `ModuleHeaderExtract`, which also tidies the blank lines at the seam (see below). Unlike the existing `stripModuleHeaderBlocks()`, it keeps a JSDoc `*/` that shares a line with the opening sentinel. Files without a sentinel block are not rewritten, so their timestamps don't change.
+- It calls a new `removeModuleHeaderBlocks()` in `ModuleHeaderExtract`, which also tidies the blank lines at the seam (see below). It keeps a JSDoc `*/` that shares a line with the opening sentinel. `stripModuleHeaderBlocks()`, used by header regeneration, now delegates to it, so regeneration also keeps the JSDoc closed and no longer adds a blank line on each refresh. Files without a sentinel block are not rewritten, so their timestamps don't change.
 - **No OpenAI key needed.** `VisitorFactory.createAll()` currently always builds the chat driver, and `OpenAIChatDriver` throws without `OPENAI_API_KEY`. In strip mode the factory skips building the chat driver and prompt repository.
 - `--dry-run` prints `auto-doc: dry-run: would strip module header: <path>`. Both modes end with a summary line (`Stripped N of M files`).
 - Hand-written JSDoc and comments are never touched. Only text between matching sentinels is removed. An unclosed opening sentinel is left in place with a warning, never guessed at.

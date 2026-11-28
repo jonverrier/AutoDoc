@@ -58,31 +58,14 @@ export function extractModuleHeaderDate(source: string): Date | null {
 
 /**
  * Removes all StrongAI generated header blocks from source.
- * Handles merged sentinels by also removing the preceding JSDoc close when needed.
+ * A JSDoc close marker sharing a line with the opening sentinel is kept, so the JSDoc stays closed.
+ * Blank lines added by insertion are removed, so strip-then-insert does not accumulate blank lines.
+ * When an opening sentinel is unclosed, the source is returned unchanged.
  * @param source - Full TypeScript source text
  * @returns Source with generated header blocks removed
  */
 export function stripModuleHeaderBlocks(source: string): string {
-   let result = source;
-   const re = new RegExp(SENTINEL_OPEN_FLEXIBLE_RE.source, 'g');
-   let openMatch: RegExpExecArray | null;
-   while ((openMatch = re.exec(result)) !== null) {
-      const sentinelStart = openMatch.index;
-      const closeIndex = result.indexOf(SENTINEL_CLOSE, sentinelStart);
-      if (closeIndex === -1) break;
-
-      const afterClose = result.indexOf('\n', closeIndex + SENTINEL_CLOSE.length);
-      const endIndex = afterClose === -1 ? result.length : afterClose + 1;
-
-      const lineStart = result.lastIndexOf('\n', sentinelStart - 1) + 1;
-      const lineBeforeSentinel = result.substring(lineStart, sentinelStart);
-      const mergedMatch = /(\*\/)\s*$/.exec(lineBeforeSentinel);
-      const removeFrom = mergedMatch ? lineStart + mergedMatch.index : sentinelStart;
-
-      result = result.substring(0, removeFrom) + result.substring(endIndex);
-      re.lastIndex = 0;
-   }
-   return result;
+   return removeModuleHeaderBlocks(source).source;
 }
 
 /**
@@ -106,9 +89,8 @@ const LEADING_BLANK_LINE_RE = /^[ \t]*\r?\n/;
 /**
  * Removes all StrongAI generated header blocks and undoes the blank lines that insertion added,
  * so that removing a freshly inserted header restores the original file text.
- * Unlike stripModuleHeaderBlocks(), a JSDoc close marker sharing a line with the opening sentinel
- * is kept, so hand-written comments are never altered. If any opening sentinel is unclosed,
- * nothing is removed.
+ * A JSDoc close marker sharing a line with the opening sentinel is kept, so hand-written
+ * comments are never altered. If any opening sentinel is unclosed, nothing is removed.
  * @param source - Full TypeScript source text
  * @returns Updated source with removal count and unclosed flag
  */
