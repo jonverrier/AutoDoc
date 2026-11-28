@@ -14,10 +14,12 @@ import { expect } from 'expect';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import * as os from 'os';
+import * as ts from 'typescript';
 
 import { DirectoryTreeTraverser, NodeDirectoryReader, MinimatchFileFilter } from '../src/DirectoryTreeTraverser';
 import { VisitorFactory } from '../src/VisitorFactory';
-import { IDocGenOptions, EC4DiagramType } from '../src/DocGenTypes';
+import { IDocGenOptions, EC4DiagramType, EHeaderStyle } from '../src/DocGenTypes';
+import { EDescriptionOwner, IModuleJsDoc, findModuleJsDoc } from '../src/JsDocHeaderExtract';
 import { makeTestDocGenOptions } from './testDocGenOptions';
 
 // Fixture source files to copy into the temp directory
@@ -163,5 +165,132 @@ describeE2e('DocumentationGenerator e2e', () => {
             // If file doesn't exist, skip
          }
       }
+   });
+});
+
+// ---------------------------------------------------------------------------
+// JSDoc header style (--header-style jsdoc)
+// ---------------------------------------------------------------------------
+
+/** Fixtures for JSDoc mode: plain files, one with a hand-written @module block, one with a legacy sentinel. */
+const JSDOC_FIXTURE_FILES = [...FIXTURE_FILES, 'ScheduleCalculator.ts', 'WorkoutNotifier.ts'];
+
+/** Module specifiers imported by a source file. */
+function importSpecifiers(source: string): string[] {
+   return [...source.matchAll(/^\s*import\b[^'"]*['"]([^'"]+)['"]/gm)].map(match => match[1]);
+}
+
+/** Tag text for every occurrence of a tag in the module block. */
+function tagTexts(doc: IModuleJsDoc, tag: string): string[] {
+   return doc.block.tags.filter(spec => spec.tag === tag).map(spec => spec.description.replace(/\s+/g, ' ').trim());
+}
+
+/** Syntax errors reported by the TypeScript compiler for a source file. */
+function syntaxErrors(fileName: string, source: string): string[] {
+   const result = ts.transpileModule(source, {
+      fileName,
+      reportDiagnostics: true,
+      compilerOptions: { jsx: ts.JsxEmit.React }
+   });
+   return (result.diagnostics ?? []).map(d => ts.flattenDiagnosticMessageText(d.messageText, '\n'));
+}
+
+describeE2e('DocumentationGenerator e2e (--header-style jsdoc)', () => {
+   let tempDir: string;
+   const originals: Record<string, string> = {};
+
+   beforeEach(async () => {
+      tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'strongai-docgen-jsdoc-'));
+      for (const filename of JSDOC_FIXTURE_FILES) {
+         originals[filename] = await fs.readFile(path.join(FIXTURES_DIR, filename), 'utf8');
+         await fs.copyFile(path.join(FIXTURES_DIR, filename), path.join(tempDir, filename));
+      }
+   });
+
+   afterEach(async () => {
+      try {
+         await fs.rm(tempDir, { recursive: true, force: true });
+      } catch {
+         // Ignore cleanup errors
+      }
+   });
+
+   async function run(options: IDocGenOptions): Promise<void> {
+      const visitors  = VisitorFactory.createAll(options);
+      const traverser = new DirectoryTreeTraverser(visitors, new NodeDirectoryReader(), new MinimatchFileFilter());
+      await traverser.traverse(options);
+   }
+
+   it('writes valid JSDoc headers that keep human text and name real imports and exports, then stays fresh', async () => {
+      const options = makeTestDocGenOptions({
+         rootDir: tempDir,
+         fileSpecs: ['*.ts', '*.tsx'],
+         c4DiagramTypes: [EC4DiagramType.kComponent],
+         headerStyle: EHeaderStyle.kJsDoc,
+         jobStartedAt: new Date()
+      });
+
+      await run(options);
+
+      const written: Record<string, string> = {};
+      for (const filename of JSDOC_FIXTURE_FILES) {
+         const content = await fs.readFile(path.join(tempDir, filename), 'utf8');
+         written[filename] = content;
+
+         // Valid TypeScript, one stamped module block, no sentinel left.
+         expect(syntaxErrors(filename, content)).toEqual([]);
+         expect(content).not.toContain('StrongAI Generated Comment');
+         const doc = findModuleJsDoc(content);
+         expect(doc).not.toBeNull();
+         expect(doc!.stamp).not.toBeNull();
+         expect(doc!.moduleName).toBe(filename.replace(/\.tsx?$/, ''));
+
+         // Everything outside the header is unchanged: plain files get a block added on top,
+         // the hand-written file keeps everything after its block.
+         if (FIXTURE_FILES.includes(filename)) {
+            expect(content.endsWith(originals[filename])).toBe(true);
+         } else if (filename === 'ScheduleCalculator.ts') {
+            const originalDoc = findModuleJsDoc(originals[filename])!;
+            expect(content.substring(doc!.endIndex)).toBe(originals[filename].substring(originalDoc.endIndex));
+         }
+
+         // @requires names modules the file really imports; @provides names symbols the file really contains.
+         const body = content.substring(doc!.endIndex);
+         const imports = importSpecifiers(body);
+         for (const requires of tagTexts(doc!, 'requires')) {
+            const specifier = requires.split(' - ')[0].trim();
+            expect(imports).toContain(specifier);
+         }
+         for (const provides of tagTexts(doc!, 'provides')) {
+            for (const symbol of provides.split(' - ')[0].split(',').map(s => s.trim()).filter(s => s.length > 0)) {
+               expect(body).toMatch(new RegExp(`\\b${symbol.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`));
+            }
+         }
+      }
+
+      // Hand-written JSDoc: description and tags kept, the @example fence kept line for line.
+      const original = findModuleJsDoc(originals['ScheduleCalculator.ts'])!;
+      const updated  = findModuleJsDoc(written['ScheduleCalculator.ts'])!;
+      expect(updated.description).toBe(original.description);
+      expect(updated.descriptionOwner).toBe(EDescriptionOwner.kHuman);
+      expect(updated.humanTags).toEqual(original.humanTags);
+      expect(written['ScheduleCalculator.ts'].replace(/\r\n/g, '\n'))
+         .toContain(' * @example\n * ```ts\n * @trainingBlock({ weeks: 4 })\n');
+
+      // Legacy sentinel migrated; copyright line kept; the import of WorkoutService is listed.
+      expect(written['WorkoutNotifier.ts']).toContain('// Copyright (c) 2025, 2026 Jon Verrier');
+      expect(tagTexts(findModuleJsDoc(written['WorkoutNotifier.ts'])!, 'requires').map(r => r.split(' - ')[0]))
+         .toContain('./WorkoutService');
+
+      // C4 README generated from the JSDoc headers.
+      const readme = await fs.readFile(path.join(tempDir, 'README.StrongAI.Component.md'), 'utf8');
+      expect(readme).toContain('```mermaid');
+
+      // Second run: nothing is rewritten.
+      await run(options);
+      for (const filename of JSDOC_FIXTURE_FILES) {
+         expect(await fs.readFile(path.join(tempDir, filename), 'utf8')).toBe(written[filename]);
+      }
+      expect(await fs.readFile(path.join(tempDir, 'README.StrongAI.Component.md'), 'utf8')).toBe(readme);
    });
 });
