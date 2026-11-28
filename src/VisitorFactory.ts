@@ -29,6 +29,7 @@ import { IDocGenOptions, IDirectoryVisitor, IFileReader, IFileWriter } from './D
 import { ModuleHeaderVisitor } from './ModuleHeaderVisitor';
 import { C4DiagramVisitor } from './C4DiagramVisitor';
 import { RollupC4Visitor } from './RollupC4Visitor';
+import { StripHeaderVisitor } from './StripHeaderVisitor';
 import typedPrompts from './Prompts.json';
 
 /**
@@ -60,7 +61,8 @@ export class NodeFileWriter implements IFileWriter {
 
 /**
  * Factory that creates and wires all visitors for a doc-gen job.
- * Always includes ModuleHeaderVisitor.
+ * In strip mode, returns only StripHeaderVisitor and creates no chat driver.
+ * Otherwise includes ModuleHeaderVisitor unless options.skipHeaders is set.
  * Includes C4DiagramVisitor when options.c4DiagramTypes is non-empty.
  */
 export class VisitorFactory {
@@ -75,6 +77,13 @@ export class VisitorFactory {
    static createAll(options: IDocGenOptions): IDirectoryVisitor[] {
       const fileReader = new NodeFileReader();
       const fileWriter = new NodeFileWriter();
+
+      // Strip mode needs no LLM: return before constructing the chat driver,
+      // which requires OPENAI_API_KEY.
+      if (options.stripHeaders) {
+         return [new StripHeaderVisitor(fileReader, fileWriter)];
+      }
+
       const promptRepo = new PromptInMemoryRepository(typedPrompts as IPrompt[]);
       const chatDriver = new ChatDriverFactory().create(EModel.kLarge, EModelProvider.kOpenAI);
 

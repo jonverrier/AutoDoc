@@ -10,6 +10,7 @@ import { VisitorFactory } from '../src/VisitorFactory';
 import { ModuleHeaderVisitor } from '../src/ModuleHeaderVisitor';
 import { C4DiagramVisitor } from '../src/C4DiagramVisitor';
 import { RollupC4Visitor } from '../src/RollupC4Visitor';
+import { StripHeaderVisitor } from '../src/StripHeaderVisitor';
 import { EC4DiagramType, EVisitorPriority } from '../src/DocGenTypes';
 import { makeTestDocGenOptions } from './testDocGenOptions';
 
@@ -74,6 +75,22 @@ describe('VisitorFactory.createAll', () => {
       expect(visitors.every(v => !(v instanceof ModuleHeaderVisitor))).toBe(true);
       expect(visitors[0]).toBeInstanceOf(C4DiagramVisitor);
       expect(visitors.map(v => v.priority)).toEqual([EVisitorPriority.kSecond]);
+   });
+
+   it('returns only StripHeaderVisitor in strip mode, without needing OPENAI_API_KEY', () => {
+      const savedKey = process.env.OPENAI_API_KEY;
+      delete process.env.OPENAI_API_KEY;
+      try {
+         const visitors = VisitorFactory.createAll(makeTestDocGenOptions({ stripHeaders: true }));
+
+         expect(visitors).toHaveLength(1);
+         expect(visitors[0]).toBeInstanceOf(StripHeaderVisitor);
+         expect(visitors.map(v => v.priority)).toEqual([EVisitorPriority.kFirst]);
+      } finally {
+         if (savedKey !== undefined) {
+            process.env.OPENAI_API_KEY = savedKey;
+         }
+      }
    });
 
    it('still includes RollupC4Visitor at kThird in diagrams-only mode', () => {

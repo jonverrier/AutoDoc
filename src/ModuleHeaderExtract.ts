@@ -86,6 +86,71 @@ export function stripModuleHeaderBlocks(source: string): string {
 }
 
 /**
+ * Result of removing StrongAI header blocks for strip mode.
+ * @property source - Updated source, or the original source when `unclosed` is true
+ * @property removedCount - Number of sentinel blocks removed
+ * @property unclosed - True when an opening sentinel had no matching close; source is then left unchanged
+ */
+export interface IHeaderRemovalResult {
+   source: string;
+   removedCount: number;
+   unclosed: boolean;
+}
+
+// One trailing blank line at the end of the text before a removed block (the visitor's separator).
+const TRAILING_BLANK_LINE_RE = /(\r?\n)[ \t]*\r?\n$/;
+
+// One leading blank line at the start of the text after a removed block (the builder's trailing blank line).
+const LEADING_BLANK_LINE_RE = /^[ \t]*\r?\n/;
+
+/**
+ * Removes all StrongAI generated header blocks and undoes the blank lines that insertion added,
+ * so that removing a freshly inserted header restores the original file text.
+ * Unlike stripModuleHeaderBlocks(), a JSDoc close marker sharing a line with the opening sentinel
+ * is kept, so hand-written comments are never altered. If any opening sentinel is unclosed,
+ * nothing is removed.
+ * @param source - Full TypeScript source text
+ * @returns Updated source with removal count and unclosed flag
+ */
+export function removeModuleHeaderBlocks(source: string): IHeaderRemovalResult {
+   const eol = source.includes('\r\n') ? '\r\n' : '\n';
+   const re = new RegExp(SENTINEL_OPEN_FLEXIBLE_RE.source, 'g');
+   let result = source;
+   let removedCount = 0;
+   let openMatch: RegExpExecArray | null;
+
+   while ((openMatch = re.exec(result)) !== null) {
+      const sentinelStart = openMatch.index;
+      const closeIndex = result.indexOf(SENTINEL_CLOSE, sentinelStart);
+      if (closeIndex === -1) {
+         return { source, removedCount: 0, unclosed: true };
+      }
+
+      const afterClose = result.indexOf('\n', closeIndex + SENTINEL_CLOSE.length);
+      const endIndex = afterClose === -1 ? result.length : afterClose + 1;
+
+      const lineStart = result.lastIndexOf('\n', sentinelStart - 1) + 1;
+      const prefix = result.substring(lineStart, sentinelStart);
+
+      let before: string;
+      if (prefix.trim() === '') {
+         // Sentinel starts its own line: drop the whole line, and the separator blank line above it.
+         before = result.substring(0, lineStart).replace(TRAILING_BLANK_LINE_RE, '$1');
+      } else {
+         // Sentinel shares a line with other text (e.g. a JSDoc close): keep that text.
+         before = result.substring(0, sentinelStart).replace(/[ \t]+$/, '') + eol;
+      }
+      const after = result.substring(endIndex).replace(LEADING_BLANK_LINE_RE, '');
+
+      result = before + after;
+      removedCount++;
+      re.lastIndex = 0;
+   }
+
+   return { source: result, removedCount, unclosed: false };
+}
+
+/**
  * Wraps LLM-generated plain text in StrongAI sentinel markers with `//` line prefixes.
  * @param generatedComment - Plain-text comment from the LLM
  * @param jobStartedAt - Job timestamp embedded in the opening sentinel

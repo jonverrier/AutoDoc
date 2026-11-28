@@ -151,6 +151,9 @@ Each visitor implements `IDirectoryVisitor`, declares its own `priority` and `fi
 | `ModuleHeaderVisitor` | `kFirst` | In-place source header sentinels | Fresh headers (time window) |
 | `C4DiagramVisitor` | `kSecond` | Per-directory generated C4 markdown | Stale check; scan root when rollup + nested tree |
 | `RollupC4Visitor` | `kThird` | Root rollup markdown in `finalize()` | Flat trees; stale rollup inputs |
+| `StripHeaderVisitor` | `kFirst` | Source files with sentinel blocks removed | Files without blocks; files with an unclosed sentinel |
+
+`StripHeaderVisitor` is used only in strip mode (`--strip-headers`). There, `VisitorFactory` registers it alone and creates no chat driver. It is the inverse of `ModuleHeaderVisitor`: `removeModuleHeaderBlocks()` restores the original text of a file whose header was just inserted.
 
 **Dependency rule:**
 
@@ -233,7 +236,7 @@ Layer 1  Foundation              → no visitor/traverser/CLI imports
 |-------|---------|
 | 1 | `DocGenTypes.ts`, `PromptIds.ts`, `Prompts.json`, `C4ReadmeUtils.ts`, `ModuleHeaderExtract.ts` |
 | 2 | `DirectoryTreeTraverser.ts` |
-| 3 | `ModuleHeaderVisitor.ts`, `C4DiagramVisitor.ts`, `RollupC4Visitor.ts` |
+| 3 | `ModuleHeaderVisitor.ts`, `C4DiagramVisitor.ts`, `RollupC4Visitor.ts`, `StripHeaderVisitor.ts` |
 | 4 | `generate-docs-cli.ts`, `VisitorFactory.ts` |
 
 Published entry point: `bin` → `dist/generate-docs-cli.js`.
@@ -245,6 +248,7 @@ Published entry point: `bin` → `dist/generate-docs-cli.js`.
 | Tension | Detail |
 |---------|--------|
 | **Rollup private accumulation** | Only visitor with cross-visit mutable state; acceptable because it does not leak to other visitors. |
+| **Strip mode counters** | `StripHeaderVisitor` keeps per-run file counts for its `finalize()` summary. They are private to that visitor, like rollup accumulation. |
 | **Priority vs finalize** | `RollupC4Visitor.visit()` runs at `kThird` per directory but output happens in `finalize()`. Order still safe because rollup reads files written by earlier visitors in child dirs during the same job. |
 
 Sentinel markers, header extraction, strip/build helpers, and shared staleness logic are centralised in `ModuleHeaderExtract.ts` and `C4ReadmeUtils.ts` (`isArtifactDateStale`).

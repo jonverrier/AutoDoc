@@ -140,4 +140,48 @@ describe('generate-docs-cli.parseArgs', () => {
          '--skip-headers'
       ])).toThrow(InvalidParameterError);
    });
+
+   it('defaults stripHeaders to false', () => {
+      const options = parseArgs(['--dir', './src', '--files', '*.ts', '--one-week']);
+      expect(options.stripHeaders).toBe(false);
+   });
+
+   it('parses --strip-headers without a time-window flag', () => {
+      const options = parseArgs(['--dir', './src', '--files', '*.ts', '*.tsx', '--strip-headers']);
+      expect(options.stripHeaders).toBe(true);
+      expect(options.dryRun).toBe(false);
+      expect(options.timeWindow).toBe(ETimeWindow.kOneMonth);
+   });
+
+   it('parses --strip-headers with --dry-run and ignores time-window flags', () => {
+      const options = parseArgs([
+         '--dir', './src',
+         '--files', '*.ts',
+         '--one-week',
+         '--two-weeks',
+         '--strip-headers',
+         '--dry-run'
+      ]);
+      expect(options.stripHeaders).toBe(true);
+      expect(options.dryRun).toBe(true);
+   });
+
+   it.each([
+      [['--c4component']],
+      [['--c4context']],
+      [['--c4component', '--rollup']],
+      [['--c4component', '--skip-headers']]
+   ])('rejects --strip-headers combined with %p', (extra: string[]) => {
+      expect(() => parseArgs([
+         '--dir', './src',
+         '--files', '*.ts',
+         '--strip-headers',
+         ...extra
+      ])).toThrow(InvalidParameterError);
+   });
+
+   it('still requires --dir and --files in strip mode', () => {
+      expect(() => parseArgs(['--files', '*.ts', '--strip-headers'])).toThrow(InvalidParameterError);
+      expect(() => parseArgs(['--dir', './src', '--strip-headers'])).toThrow(InvalidParameterError);
+   });
 });

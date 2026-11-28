@@ -25,6 +25,7 @@ export function makeTestDocGenOptions(overrides?: Partial<IDocGenOptions>): IDoc
       jobStartedAt: new Date('2025-01-15'),
       dryRun: false,
       skipHeaders: false,
+      stripHeaders: false,
       ...overrides
    };
 }

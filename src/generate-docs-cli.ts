@@ -21,17 +21,21 @@ import {
    validateC4OutputFilename
 } from './C4ReadmeUtils';
 
+/** Placeholder time window for strip mode, which does not use one. */
+const STRIP_MODE_TIME_WINDOW = ETimeWindow.kOneMonth;
+
 /**
  * Prints usage information to stdout.
  */
 function printUsage(): void {
    console.log('Usage: auto-doc --dir <path> --files <spec...> <time-window> [options]');
+   console.log('       auto-doc --dir <path> --files <spec...> --strip-headers [--dry-run]');
    console.log('');
    console.log('Required:');
    console.log('  --dir <path>         Root directory to traverse');
    console.log('  --files <spec...>    One or more glob file specs (e.g. "*.ts" "*.tsx")');
    console.log('');
-   console.log('Time window (exactly one required):');
+   console.log('Time window (exactly one required, except with --strip-headers):');
    console.log('  --one-week           Regenerate headers older than 1 week');
    console.log('  --two-weeks          Regenerate headers older than 2 weeks');
    console.log('  --one-month          Regenerate headers older than 1 month');
@@ -45,6 +49,12 @@ function printUsage(): void {
    console.log('  --dry-run            Log files that would change; no LLM calls or writes');
    console.log('  --skip-headers       Skip module header updates (diagrams-only; requires a diagram flag)');
    console.log('  --diagrams-only      Alias for --skip-headers');
+   console.log('');
+   console.log('Cleanup mode:');
+   console.log('  --strip-headers      Remove StrongAI generated header blocks from source files.');
+   console.log('                       No LLM calls and no OPENAI_API_KEY needed. Combine with --dry-run');
+   console.log('                       to list files only. Cannot be used with diagram, rollup or');
+   console.log('                       --skip-headers flags; time-window flags are ignored.');
    console.log('');
    console.log('Output filenames (optional):');
    console.log(`  --component-file <name>  Component doc basename (default: ${DEFAULT_C4_OUTPUT_FILES.kComponent})`);
@@ -69,6 +79,7 @@ export function parseArgs(args: string[] = process.argv.slice(2)): IDocGenOption
    let rollup = false;
    let dryRun = false;
    let skipHeaders = false;
+   let stripHeaders = false;
    let componentOutputFile = DEFAULT_C4_OUTPUT_FILES[EC4DiagramType.kComponent];
    let contextOutputFile   = DEFAULT_C4_OUTPUT_FILES[EC4DiagramType.kContext];
    let designFile: string | undefined;
@@ -132,6 +143,10 @@ export function parseArgs(args: string[] = process.argv.slice(2)): IDocGenOption
             skipHeaders = true;
             break;
 
+         case '--strip-headers':
+            stripHeaders = true;
+            break;
+
          case '--component-file':
             if (i + 1 >= args.length) {
                throw new InvalidParameterError('--component-file requires a filename argument');
@@ -166,12 +181,24 @@ export function parseArgs(args: string[] = process.argv.slice(2)): IDocGenOption
       throw new InvalidParameterError('--files is required with at least one spec');
    }
 
-   if (timeWindowFlags.length === 0) {
-      throw new InvalidParameterError('Exactly one time-window flag is required: --one-week, --two-weeks, or --one-month');
-   }
+   if (stripHeaders) {
+      if (c4DiagramTypes.length > 0) {
+         throw new InvalidParameterError('--strip-headers cannot be combined with --c4component or --c4context');
+      }
+      if (rollup) {
+         throw new InvalidParameterError('--strip-headers cannot be combined with --rollup');
+      }
+      if (skipHeaders) {
+         throw new InvalidParameterError('--strip-headers cannot be combined with --skip-headers');
+      }
+   } else {
+      if (timeWindowFlags.length === 0) {
+         throw new InvalidParameterError('Exactly one time-window flag is required: --one-week, --two-weeks, or --one-month');
+      }
 
-   if (timeWindowFlags.length > 1) {
-      throw new InvalidParameterError('Only one time-window flag may be specified');
+      if (timeWindowFlags.length > 1) {
+         throw new InvalidParameterError('Only one time-window flag may be specified');
+      }
    }
 
    if (rollup && c4DiagramTypes.length === 0) {
@@ -188,7 +215,8 @@ export function parseArgs(args: string[] = process.argv.slice(2)): IDocGenOption
    return {
       rootDir,
       fileSpecs,
-      timeWindow: timeWindowFlags[0],
+      // Strip mode ignores the time window; fall back to a default so the option stays well-formed.
+      timeWindow: timeWindowFlags[0] ?? STRIP_MODE_TIME_WINDOW,
       c4DiagramTypes,
       rollup,
       hasSubdirectorySources: false,
@@ -197,6 +225,7 @@ export function parseArgs(args: string[] = process.argv.slice(2)): IDocGenOption
       jobStartedAt: new Date(),
       dryRun,
       skipHeaders,
+      stripHeaders,
       designFile
    };
 }
@@ -225,9 +254,15 @@ async function main(): Promise<void> {
       fileFilter
    );
 
-   console.log(`Generating docs for: ${options.rootDir}`);
+   if (options.stripHeaders) {
+      console.log(`Stripping module headers in: ${options.rootDir}`);
+   } else {
+      console.log(`Generating docs for: ${options.rootDir}`);
+   }
    console.log(`File specs: ${options.fileSpecs.join(', ')}`);
-   console.log(`Time window: ${options.timeWindow}`);
+   if (!options.stripHeaders) {
+      console.log(`Time window: ${options.timeWindow}`);
+   }
    if (options.c4DiagramTypes.length > 0) {
       console.log(`C4 diagram types: ${options.c4DiagramTypes.join(', ')}`);
       console.log(`Component output file: ${options.componentOutputFile}`);

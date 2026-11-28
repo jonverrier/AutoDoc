@@ -23,6 +23,7 @@ src/
   ModuleHeaderVisitor.ts    kFirst — source file headers
   C4DiagramVisitor.ts       kSecond — per-directory C4 READMEs
   RollupC4Visitor.ts        kThird — root rollup in finalize()
+  StripHeaderVisitor.ts     kFirst — --strip-headers mode only; removes sentinel blocks, no LLM
   DesignContextUtils.ts     Design.md/DESIGN.md discovery for rollup context
   C4ReadmeUtils.ts          Output filenames, datestamp/staleness helpers
   ModuleHeaderExtract.ts    Header block extraction from .ts sources
@@ -40,6 +41,8 @@ Execution order per directory (ascending priority):
 1. **ModuleHeaderVisitor** — update stale header comments in `.ts`/`.tsx`.
 2. **C4DiagramVisitor** — write per-directory generated markdown from module headers. **Skip scan root** when `--rollup` and nested sources were detected.
 3. **RollupC4Visitor** — during `visit()`, accumulate subdirectory README paths and record root source files; during `finalize()`, write root rollup READMEs.
+
+**Strip mode** (`--strip-headers`): `VisitorFactory` registers only `StripHeaderVisitor` and creates no chat driver, so no `OPENAI_API_KEY` is needed. It removes sentinel blocks with `removeModuleHeaderBlocks()`, which also undoes the blank lines that insertion added. It skips files without blocks, leaves files with an unclosed sentinel untouched, and honours `--dry-run`. It cannot be combined with diagram, rollup or `--skip-headers` flags; time-window flags are ignored.
 
 Before traversal, when `--rollup` is set, `detectSubdirectorySources()` sets `IDocGenOptions.hasSubdirectorySources`.
 

@@ -34,7 +34,7 @@
     "cover": "jest --selectProjects ci --coverage --coverageReporters=html --coverageReporters=text --coverageReporters=lcov"
   },
   "dependencies": {
-    "@jonverrier/prompt-repository": "^0.3.23",
+    "@jonverrier/prompt-repository": "^0.4.2",
     "minimatch": "^10.0.1"
   },
   "devDependencies": {
