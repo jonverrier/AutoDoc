@@ -5,17 +5,24 @@
  * up-to-date before being used as input to the diagram prompt.
  * Writes README.StrongAI.Component.md and/or README.StrongAI.Context.md into
  * each visited directory, scaling the word counts non-linearly with file count.
+ *
+ * @remarks Rollup mode skips the root when subdirectories contain sources. Fresh outputs bypass
+ * model calls; dry runs still read inputs and check freshness. Requested diagram types run
+ * sequentially. Missing prompts raise InvalidOperationError. Header extraction is delegated to an
+ * injectable strategy, with SentinelHeaderStrategy as the default.
+ * @requires path - Normalizes directory paths and constructs input labels and output paths.
+ * @requires @jonverrier/prompt-repository - Supplies response verbosity and the error raised when a
+ * prompt is unavailable.
+ * @requires ./DocGenTypes - Supplies diagram types, visitor priority and the dry-run log prefix.
+ * @requires ./PromptIds - Identifies the prompts for component and context diagrams.
+ * @requires ./C4ReadmeUtils - Determines output filenames, checks freshness and creates generation
+ * datestamps.
+ * @requires ./SentinelHeaderStrategy - Provides the default module-header extraction strategy.
+ * @provides C4DiagramVisitor - Implements IDirectoryVisitor to generate requested C4 documentation
+ * using injected file access, prompt lookup and model services.
+ * @autodoc 2026-11-28 src=30abfd9f
  */
 // Copyright (c) 2025, 2026 Jon Verrier
-
-// ===Start StrongAI Generated Comment (20260219)===
-// Directory visitor that generates C4 architecture diagrams in Mermaid format. Runs after ModuleHeaderVisitor so file headers are current before diagram generation. Writes README.StrongAI.Component.md and/or README.StrongAI.Context.md per directory.
-//
-// Main export: C4DiagramVisitor implements IDirectoryVisitor with priority kSecond. visit collects header blocks from all .ts/.tsx files, computes scaled word counts, and generates each requested diagram type (Component, Context) via LLM prompts. Uses staleness check (embedded datestamp) to skip fresh outputs.
-//
-// Key methods: collectHeaders (extracts StrongAI sentinel blocks or full source), generateDiagram (calls chat driver, writes README), extractHeaderBlock, computeWordCounts, isOutputStale.
-// ===End StrongAI Generated Comment===
-
 import * as path from 'path';
 import {
    IPrompt,

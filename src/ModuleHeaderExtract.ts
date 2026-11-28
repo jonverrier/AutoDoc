@@ -1,6 +1,24 @@
 /**
  * @module ModuleHeaderExtract
  * Single source of truth for StrongAI module header sentinel markers and extraction helpers.
+ *
+ * @remarks Block extraction returns the original source if either boundary is missing. Date
+ * extraction prefers line-start matches over embedded matches. Removal is atomic when any opening
+ * marker is unclosed, preserves text preceding inline markers, and trims insertion-related blank
+ * lines. Building always uses LF line endings.
+ * @requires ./C4ReadmeUtils - Formats and parses the dates embedded in opening markers.
+ * @provides SENTINEL_OPEN_PREFIX, SENTINEL_OPEN_SUFFIX, SENTINEL_CLOSE - Define the marker text
+ * used to delimit generated headers.
+ * @provides SENTINEL_OPEN_LINE_START_RE, SENTINEL_OPEN_FLEXIBLE_RE, SENTINEL_OPEN_ANYWHERE_RE -
+ * Match opening markers for date capture and block boundary searches.
+ * @provides extractModuleHeaderBlock - Selects the first complete generated header block.
+ * @provides extractModuleHeaderDate - Reads the date embedded in an opening marker.
+ * @provides stripModuleHeaderBlocks - Returns source with generated headers removed.
+ * @provides removeModuleHeaderBlocks - Removes generated headers and reports removal count and
+ * incomplete markers.
+ * @provides IHeaderRemovalResult - Describes the resulting source and removal status.
+ * @provides buildModuleHeaderBlock - Creates a dated, delimited header from generated text.
+ * @autodoc 2026-11-28 src=db3d4181
  */
 // Copyright (c) 2025, 2026 Jon Verrier
 

@@ -3,6 +3,22 @@
  * Module header strategy for the original StrongAI sentinel style: LLM text in `//` lines
  * between `// ===Start StrongAI Generated Comment (YYYYMMDD)===` and `// ===End …===`,
  * inserted after any shebang, `@module` JSDoc block and copyright line.
+ *
+ * @remarks Insertion searches only the first 25 lines for module and copyright comments. Applying a
+ * header removes existing generated blocks before inserting the replacement. Empty or non-string
+ * model output returns a warning without replacement source. A missing or unreadable header date is
+ * treated as a missing header.
+ * @requires ./DocGenTypes - Identifies the sentinel header style.
+ * @requires ./C4ReadmeUtils - Checks header dates against configured freshness rules.
+ * @requires ./ModuleHeaderExtract - Extracts header text and dates, removes existing blocks, and
+ * builds dated replacements.
+ * @requires ./ModuleHeaderStrategy - Supplies missing and expired header reason values.
+ * @requires ./PromptIds - Selects the module header generation prompt.
+ * @provides findSentinelInsertionPoint - Locates the insertion offset for a generated sentinel
+ * header.
+ * @provides SentinelHeaderStrategy - Implements header extraction, freshness checks, prompt
+ * parameters, and replacement for sentinel-style generation.
+ * @autodoc 2026-11-28 src=bb268858
  */
 // Copyright (c) 2025, 2026 Jon Verrier
 

@@ -1,6 +1,38 @@
 /**
  * @module C4ReadmeUtils
  * Shared constants and helpers for StrongAI-generated C4 README markdown files.
+ *
+ * @remarks Dates use local calendar time. Regeneration is required only when age strictly exceeds
+ * the configured window; missing or malformed dates also trigger it. Rollups additionally compare
+ * an order-sensitive hash of JSON-serialized inputs. Filename validation checks trimmed text
+ * without returning a normalized filename, and rejects README.md case-sensitively.
+ * @requires crypto - Computes SHA-256 hashes for rollup input tracking.
+ * @requires ./DocGenTypes - Supplies diagram and time-window enums used to select filenames and
+ * freshness thresholds.
+ * @requires @jonverrier/prompt-repository - Supplies InvalidParameterError for invalid output
+ * filenames.
+ * @provides MS_PER_DAY, TIME_WINDOW_DAYS - Define duration conversions for freshness checks.
+ * @provides DEFAULT_C4_OUTPUT_FILES, FORBIDDEN_PROJECT_README - Define conventional generated
+ * filenames and the protected project README filename.
+ * @provides getC4OutputFilename - Selects the configured output filename for a diagram type.
+ * @provides validateC4OutputFilename - Rejects empty names, paths, the protected filename, and
+ * names without a Markdown extension.
+ * @provides README_DATESTAMP_RE, README_DATESTAMP_PREFIX, README_DATESTAMP_SUFFIX - Define the
+ * generation-date stamp format and matching pattern.
+ * @provides ROLLUP_INPUTS_HASH_LENGTH, ROLLUP_INPUTS_PREFIX, ROLLUP_INPUTS_RE - Define the rollup
+ * input stamp format and eight-character hash length.
+ * @provides formatDateYYYYMMDD, parseDateYYYYMMDD - Convert between dates and compact calendar
+ * strings, rejecting invalid dates during parsing.
+ * @provides isArtifactDateStale, isReadmeOutputStale - Determine whether a date or generated README
+ * requires regeneration.
+ * @provides buildReadmeDatestamp, extractReadmeGeneratedDate - Create generation-date stamps and
+ * recover dates from README content.
+ * @provides computeRollupInputsHash - Produces a short fingerprint of ordered rollup inputs.
+ * @provides buildRollupInputsStamp, extractRollupInputsHash - Create and read rollup input hash
+ * stamps.
+ * @provides isRollupOutputStale - Combines README freshness and input hash checks to decide whether
+ * to regenerate a root rollup.
+ * @autodoc 2026-11-28 src=257320a2
  */
 // Copyright (c) 2025, 2026 Jon Verrier
 

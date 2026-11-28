@@ -1,6 +1,22 @@
 /**
  * @module DesignContextUtils
  * Locates and loads human-authored design intent documents for rollup context.
+ *
+ * @remarks An explicit path disables fallback discovery. Otherwise, candidates are tried in the
+ * scan root before its parent. Read failures and modification-time callback failures both skip the
+ * candidate silently. Returned relative paths are based on the scan root's parent and use forward
+ * slashes. Prompt formatting returns an empty string when no document is loaded.
+ * @requires path - Resolves candidate locations and computes normalized document paths.
+ * @provides DEFAULT_DESIGN_CANDIDATES - Defines the default design document basenames in search
+ * order.
+ * @provides IDesignContext - Describes loaded document content, paths, and optional modification
+ * time.
+ * @provides buildDesignFileCandidates - Builds the ordered absolute paths to search.
+ * @provides formatDesignContextForPrompt - Prepares loaded content with a document heading for
+ * prompt inclusion.
+ * @provides loadDesignContext - Loads the first successful candidate through the supplied file
+ * reader, or returns null.
+ * @autodoc 2026-11-28 src=92df2771
  */
 // Copyright (c) 2025, 2026 Jon Verrier
 

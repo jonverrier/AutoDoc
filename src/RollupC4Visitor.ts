@@ -2,6 +2,25 @@
  * @module RollupC4Visitor
  * Directory visitor that accumulates per-directory StrongAI C4 README files during
  * traversal and synthesizes higher-level summaries at the scan root in finalize().
+ *
+ * @remarks Runs at third visitor priority. Regeneration depends on input hashes and freshness
+ * settings. Root headers and optional design context influence both prompts and hashes. Missing
+ * child README files are ignored; diagram types without child inputs produce no output. Dry runs
+ * skip model calls and writes. Missing prompts raise InvalidOperationError. Word targets grow with
+ * the square root of input section count.
+ * @requires path - Resolves traversal paths and constructs output paths and section labels.
+ * @requires @jonverrier/prompt-repository - Supplies model verbosity and the error raised for
+ * missing rollup prompts.
+ * @requires ./DocGenTypes - Defines diagram types, visitor priority and the dry-run log prefix.
+ * @requires ./C4ReadmeUtils - Determines output filenames, checks freshness and builds provenance
+ * stamps.
+ * @requires ./SentinelHeaderStrategy - Provides the default strategy for extracting root module
+ * headers.
+ * @requires ./PromptIds - Identifies component and context rollup prompts.
+ * @requires ./DesignContextUtils - Loads optional design context and formats it for rollup prompts.
+ * @provides RollupC4Visitor - Directory visitor that generates root-level C4 rollups through
+ * injected file, prompt and model services.
+ * @autodoc 2026-11-28 src=f32deb3f
  */
 // Copyright (c) 2025, 2026 Jon Verrier
 

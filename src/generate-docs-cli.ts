@@ -4,6 +4,22 @@
  * Command-line entry point for the AutoDoc documentation generator.
  * Parses arguments, constructs IDocGenOptions, wires visitors via VisitorFactory,
  * and runs the DirectoryTreeTraverser.
+ *
+ * @remarks Importing the module does not start traversal. Strip mode ignores time-window flags and
+ * rejects diagram, rollup, header-skipping and header-style options. Other modes require exactly
+ * one time window. Rollup detects nested sources before creating visitors. Direct execution exits
+ * with status 2 for invalid parameters and status 1 for other failures.
+ * @requires @jonverrier/prompt-repository - Supplies InvalidParameterError for argument validation
+ * and exit-status selection.
+ * @requires ./DocGenTypes - Supplies runtime enums for time windows, diagram types and header
+ * styles.
+ * @requires ./VisitorFactory - Creates visitors for the selected processing options.
+ * @requires ./DirectoryTreeTraverser - Supplies filesystem traversal, glob filtering and
+ * nested-source detection.
+ * @requires ./C4ReadmeUtils - Supplies default diagram output filenames and filename validation.
+ * @provides parseArgs - Validates CLI arguments and returns IDocGenOptions, defaulting to the
+ * current process arguments.
+ * @autodoc 2026-11-28 src=f9e58ae6
  */
 // Copyright (c) 2025, 2026 Jon Verrier
 

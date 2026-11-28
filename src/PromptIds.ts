@@ -2,20 +2,17 @@
  * @module PromptIds
  * UUID constants identifying each LLM prompt used by the documentation generator.
  * These IDs correspond to entries in Prompts.json.
+ *
+ * @provides moduleHeaderCommentPromptId - Selects the prompt for a TypeScript file header.
+ * @provides c4ComponentDiagramPromptId, c4ContextDiagramPromptId - Select the prompts for Mermaid
+ * C4 Component and Context diagrams, respectively.
+ * @provides c4ComponentRollupPromptId, c4ContextRollupPromptId - Select the prompts that
+ * consolidate subdirectory Component and Context documentation into root summaries, respectively.
+ * @provides moduleHeaderJsDocPromptId - Selects the prompt for structured JSDoc module header
+ * content.
+ * @autodoc 2026-11-28 src=c7c15566
  */
 // Copyright (c) 2025, 2026 Jon Verrier
-
-// ===Start StrongAI Generated Comment (20260219)===
-// Defines stable UUID constants for LLM prompts used by the documentation generator. It centralizes the identifiers so callers can reference prompts without hard‑coding strings. Each constant maps to an entry in Prompts.json, which stores the actual prompt text and any metadata. This ensures consistent lookup, caching, analytics, and audit trails across tools that generate documentation.
-//
-// Exports three identifiers:
-// - moduleHeaderCommentPromptId identifies the prompt that produces a module‑level header comment for a TypeScript file.
-// - c4ComponentDiagramPromptId identifies the prompt that generates a C4 Component diagram in Mermaid format.
-// - c4ContextDiagramPromptId identifies the prompt that generates a C4 Context diagram in Mermaid format.
-//
-// There are no imports or runtime dependencies. The module provides a single source of truth for prompt IDs and helps avoid typos and drift between code and configuration. Consumers use these constants to fetch the correct prompt content from Prompts.json before calling an LLM. Do not change these UUIDs unless Prompts.json is updated in lockstep.
-// ===End StrongAI Generated Comment===
-
 /** Prompt for generating a module-level header comment for a TypeScript file. */
 export const moduleHeaderCommentPromptId = 'a1d4e7f2-3b8c-4f0e-9d2a-5c6b7e8f1a2b';
 

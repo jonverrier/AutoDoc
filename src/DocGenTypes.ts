@@ -3,23 +3,22 @@
  * Shared interfaces, enums, and constants for the automatic documentation generator.
  * Defines the options structure, visitor pattern interfaces, and I/O abstractions
  * used across all components of the doc-gen tool.
+ *
+ * @provides ETimeWindow - Selects the age threshold for regeneration.
+ * @provides EC4DiagramType - Selects component or context diagram output.
+ * @provides EHeaderStyle - Selects sentinel or JSDoc module headers.
+ * @provides EVisitorPriority - Defines directory visitor execution order.
+ * @provides IDocGenOptions - Carries job configuration for traversal and documentation generation.
+ * @provides DRY_RUN_LOG_PREFIX - Identifies log messages describing planned updates.
+ * @provides IDirectoryReader - Defines asynchronous directory listing and directory checks.
+ * @provides IFileFilter - Defines filename matching against glob patterns.
+ * @provides IFileReader - Defines text file reads and optional modification-time lookup.
+ * @provides IFileWriter - Defines asynchronous text file writes.
+ * @provides IDirectoryVisitor - Defines prioritized processing of matching files within directories
+ * and an optional finalization hook.
+ * @autodoc 2026-11-28 src=40814971
  */
 // Copyright (c) 2025, 2026 Jon Verrier
-
-// ===Start StrongAI Generated Comment (20260219)===
-// This module defines the shared contracts for an automatic documentation generator. It centralizes option shapes, visitor protocol, and filesystem abstractions so components can interoperate and be tested in isolation.
-//
-// It exports enums for common configuration: ETimeWindow selects the staleness window used to decide when to regenerate files; EC4DiagramType lists supported C4 diagram outputs (component and context); EVisitorPriority controls execution order of directory visitors, with lower numbers running first.
-//
-// IDocGenOptions carries parsed CLI settings: rootDir, fileSpecs, selected timeWindow, chosen c4DiagramTypes (empty means no diagrams), and jobStartedAt for staleness checks.
-//
-// Filesystem and matching are abstracted for mocking: IDirectoryReader lists directory entries and tests for directories; IFileFilter matches filenames against glob specs; IFileReader reads file contents; IFileWriter writes contents.
-//
-// IDirectoryVisitor defines the visitor pattern for per-directory processing with priority, interested fileSpecs, and an async visit callback receiving the directory path, matching file paths, and options.
-//
-// The module has no external imports; it provides pure type contracts used by the traverser and visitors.
-// ===End StrongAI Generated Comment===
-
 /**
  * Time window controlling which files are considered stale and need regeneration.
  */

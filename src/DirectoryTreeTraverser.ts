@@ -5,15 +5,26 @@
  * registered visitors are called in priority order.
  * Production implementations of IDirectoryReader and IFileFilter are provided here.
  * Inject alternatives for testing.
+ *
+ * @remarks Visitors run before child directories, and all work is awaited sequentially. An empty
+ * visitor list is rejected. Optional finalizers run in priority order only after traversal
+ * succeeds. Both scans skip excluded directory names. Source detection ignores files directly in
+ * the root and stops at the first nested match. Glob matching uses filenames, not relative paths.
+ * @requires path - Joins directory and entry names into filesystem paths.
+ * @requires fs/promises - Supplies asynchronous directory listings and filesystem metadata.
+ * @requires minimatch - Matches filenames against glob specifications.
+ * @requires @jonverrier/prompt-repository - Supplies InvalidParameterError for invalid visitor
+ * configuration.
+ * @provides EXCLUDED_DIRS - Defines directory names omitted from both traversal and source
+ * detection.
+ * @provides NodeDirectoryReader - Adapts Node.js filesystem operations to IDirectoryReader.
+ * @provides MinimatchFileFilter - Implements IFileFilter with glob matching.
+ * @provides DirectoryTreeTraverser - Coordinates directory visits and visitor finalization using
+ * injected filesystem and matching services.
+ * @provides detectSubdirectorySources - Checks whether matching files exist below the scan root.
+ * @autodoc 2026-11-28 src=4a31afd3
  */
 // Copyright (c) 2025, 2026 Jon Verrier
-
-// ===Start StrongAI Generated Comment (20260219)===
-// Depth-first directory tree traverser using the Visitor pattern. Scans from a root directory, finds files matching visitor-defined glob patterns, and dispatches them to visitors in ascending priority.
-//
-// Main exports: DirectoryTreeTraverser orchestrates traversal; NodeDirectoryReader (IDirectoryReader) lists entries via fs/promises; MinimatchFileFilter (IFileFilter) matches filenames against globs. Skips node_modules, dist, .git, etc.
-// ===End StrongAI Generated Comment===
-
 import * as path from 'path';
 import * as fs from 'fs/promises';
 import { minimatch } from 'minimatch';

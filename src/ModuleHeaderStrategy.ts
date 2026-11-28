@@ -4,6 +4,14 @@
  * freshness is judged, what the LLM is asked for, and how the LLM output is written back.
  * Visitors depend only on this interface, so header styles can be swapped without
  * changing the pipeline.
+ *
+ * @provides EHeaderStaleReason - Categorizes regeneration triggers for callers evaluating header
+ * freshness.
+ * @provides IHeaderApplyResult - Carries an optional source update alongside diagnostic and
+ * informational messages.
+ * @provides IModuleHeaderStrategy - Defines the shared contract implemented by interchangeable
+ * header strategies.
+ * @autodoc 2026-11-28 src=d4607778
  */
 // Copyright (c) 2025, 2026 Jon Verrier
 

@@ -1,6 +1,18 @@
 /**
  * @module HeaderStrategyFactory
  * Creates the IModuleHeaderStrategy for a requested EHeaderStyle.
+ *
+ * @remarks Each call creates a fresh strategy instance. Unsupported values throw
+ * InvalidParameterError. A never assignment enforces exhaustive handling of EHeaderStyle at compile
+ * time.
+ * @requires @jonverrier/prompt-repository - Supplies InvalidParameterError for unsupported header
+ * styles.
+ * @requires ./DocGenTypes - Supplies EHeaderStyle values used to select a strategy.
+ * @requires ./SentinelHeaderStrategy - Supplies the sentinel-style strategy implementation.
+ * @requires ./JsDocHeaderStrategy - Supplies the JSDoc-style strategy implementation.
+ * @provides HeaderStrategyFactory - Exposes static create to select and instantiate a module header
+ * strategy.
+ * @autodoc 2026-11-28 src=7def58a0
  */
 // Copyright (c) 2025, 2026 Jon Verrier
 

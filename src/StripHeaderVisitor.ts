@@ -3,6 +3,16 @@
  * Directory visitor for strip mode (`--strip-headers`). Removes legacy StrongAI sentinel
  * header blocks from TypeScript source files without any LLM call, and reports a summary
  * when the traversal finishes.
+ *
+ * @remarks Files are processed sequentially. Counters accumulate across visits on the same
+ * instance. Read and write failures propagate and stop processing; a failed write does not increase
+ * strippedCount.
+ * @requires ./DocGenTypes - Supplies the visitor priority and shared dry-run log prefix.
+ * @requires ./ModuleHeaderExtract - Supplies removeModuleHeaderBlocks to detect and remove sentinel
+ * blocks and flag unclosed sentinels.
+ * @provides StripHeaderVisitor - Implements IDirectoryVisitor for the strip-mode traversal, with
+ * injected file access and scan and removal counts.
+ * @autodoc 2026-11-28 src=0856f953
  */
 // Copyright (c) 2025, 2026 Jon Verrier
 

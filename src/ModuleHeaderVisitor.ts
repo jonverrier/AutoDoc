@@ -3,17 +3,21 @@
  * Directory visitor that generates and inserts LLM-authored header comments into
  * TypeScript source files. The header format, freshness rule and prompt come from an
  * injected IModuleHeaderStrategy; existing file content is preserved.
+ *
+ * @remarks Files are processed sequentially. Dry runs still read files and assess staleness, but
+ * skip prompt lookup, model calls and writes. Structured model responses are requested only when
+ * the strategy supplies a schema. A null source from header application suppresses writing. Missing
+ * prompts and other uncaught errors stop the visit.
+ * @requires @jonverrier/prompt-repository - Supplies model response verbosity and the error used
+ * when a prompt is unavailable.
+ * @requires ./DocGenTypes - Supplies visitor scheduling priority and the shared dry-run log prefix.
+ * @requires ./ModuleHeaderStrategy - Supplies stale-reason values used to label dry-run updates.
+ * @requires ./SentinelHeaderStrategy - Supplies the default header strategy.
+ * @provides ModuleHeaderVisitor - Directory visitor that coordinates file access, prompt expansion
+ * and model calls through an injected header strategy.
+ * @autodoc 2026-11-28 src=4c2b2c4e
  */
 // Copyright (c) 2025, 2026 Jon Verrier
-
-// ===Start StrongAI Generated Comment (20260219)===
-// Generates and maintains LLM-authored header comment blocks for TypeScript files. Scans .ts and .tsx files, detects existing StrongAI sentinel headers with embedded YYYYMMDD dates, evaluates staleness against a configurable time window, and replaces or inserts fresh headers while preserving file content.
-//
-// Main export: ModuleHeaderVisitor implements IDirectoryVisitor with priority kFirst. visit iterates files and delegates to processFile, which reads the file, checks staleness, fetches a prompt by moduleHeaderCommentPromptId, invokes the LLM via IChatDriver, strips any existing sentinel block, and inserts a new header after the @module block or copyright (or shebang if neither).
-//
-// Key helpers: findInsertionPoint (after @module/copyright/shebang), stripGeneratedHeader (removes blocks including merged sentinels), buildNewHeader, extractHeaderDate, isStale.
-// ===End StrongAI Generated Comment===
-
 import {
    EVerbosity,
    IChatDriver,

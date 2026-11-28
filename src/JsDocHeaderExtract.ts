@@ -6,6 +6,40 @@
  * through unchanged. Pure text functions: no I/O and no LLM calls.
  *
  * Parsing uses comment-parser; prose wrapping uses word-wrap.
+ *
+ * @remarks Only comments starting within the first 25 lines qualify. Description ownership depends
+ * on a whitespace-normalised hash; unstamped remarks become human-owned description text. Assembly
+ * reparses its output and rejects changes to protected content. Source hashes ignore module
+ * headers, legacy headers, trailing whitespace and empty lines. Replacement inserts after a shebang
+ * when no header exists.
+ * @requires crypto - Computes truncated SHA-256 hashes for source and description stamps.
+ * @requires comment-parser - Parses comment tags while retaining source lines for preservation
+ * checks and rebuilding.
+ * @requires word-wrap - Wraps generated prose and tag text.
+ * @requires @jonverrier/prompt-repository - Supplies InvalidOperationError for assembly and
+ * preservation failures.
+ * @requires ./ModuleHeaderExtract - Removes legacy module headers before source hashing.
+ * @provides MODULE_TAG, AUTODOC_TAG, TOOL_OWNED_TAGS - Define module identification, stamping and
+ * tool-owned tags.
+ * @provides STAMP_HASH_LENGTH, JSDOC_WRAP_COLUMN - Set stamp hash length and generated line
+ * wrapping width.
+ * @provides EDescriptionOwner - Distinguishes absent, tool-owned and human-owned descriptions.
+ * @provides IAutodocStamp, IHumanTag, IModuleJsDoc - Describe parsed header metadata, retained tags
+ * and ownership.
+ * @provides IRequiresEntry, IProvidesEntry, IGeneratedModuleDoc - Define generated documentation
+ * content and dependency and export entries.
+ * @provides IBuiltModuleJsDoc - Contains assembled header text and the remarks-folding indicator.
+ * @provides computeSourceHash, computeDescriptionHash - Produce normalised hashes for change
+ * detection and description ownership.
+ * @provides formatIsoDate, parseAutodocStamp, formatAutodocStamp - Format local dates and convert
+ * stamp text to and from structured metadata.
+ * @provides findModuleJsDoc - Locates and parses the eligible module header and determines content
+ * ownership.
+ * @provides buildModuleJsDoc - Assembles a stamped header while validating preservation of
+ * human-owned content.
+ * @provides replaceModuleJsDoc - Replaces an existing module header or inserts a new one.
+ * @provides detectEol - Selects CRLF when present in source, otherwise LF.
+ * @autodoc 2026-11-28 src=055830aa
  */
 // Copyright (c) 2025, 2026 Jon Verrier
 

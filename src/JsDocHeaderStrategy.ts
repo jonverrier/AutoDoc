@@ -4,6 +4,27 @@
  * file, enhanced with tool-owned `@remarks`, `@requires`, `@provides` and `@autodoc` tags while
  * human-written text is kept. The LLM returns structured JSON, validated with ajv against
  * the same schema the LLM is given.
+ *
+ * @remarks Freshness depends only on the source hash, not elapsed time. Leftover legacy headers
+ * force migration; unclosed legacy headers prevent changes. Schema-valid dependency and export
+ * entries containing only whitespace are discarded. Existing module names take precedence over
+ * filenames, and source line endings are retained.
+ * @requires path - Derives a fallback module name from the file path.
+ * @requires ajv - Validates generated documentation against the output schema and reports
+ * validation errors.
+ * @requires ./DocGenTypes - Supplies the JSDoc header style identifier.
+ * @requires ./JsDocHeaderExtract - Handles description ownership, source hashing, line endings, and
+ * JSDoc header extraction, construction and replacement.
+ * @requires ./ModuleHeaderExtract - Extracts and removes legacy sentinel headers for migration.
+ * @requires ./ModuleHeaderStrategy - Supplies missing and changed header classifications.
+ * @requires ./PromptIds - Identifies the prompt used to generate module documentation.
+ * @provides MAX_REQUIRES_ENTRIES, MAX_PROVIDES_ENTRIES - Limit each generated dependency and export
+ * list to 15 entries.
+ * @provides JSDOC_OUTPUT_SCHEMA - Defines the structured documentation format for prompting and
+ * response validation.
+ * @provides JsDocHeaderStrategy - Implements JSDoc header extraction, freshness checks, prompt
+ * preparation and validated header application.
+ * @autodoc 2026-11-28 src=7fc0ee5c
  */
 // Copyright (c) 2025, 2026 Jon Verrier
 
