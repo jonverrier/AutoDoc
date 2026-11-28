@@ -20,6 +20,7 @@ import {
 import { IChatDriver, IPromptRepository, IPrompt } from '@jonverrier/prompt-repository';
 import { c4ComponentDiagramPromptId, c4ContextDiagramPromptId } from '../src/PromptIds';
 import { makeTestDocGenOptions } from './testDocGenOptions';
+import { computeDiagramBudget } from '../src/C4DiagramBudget';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -371,6 +372,61 @@ describe('C4DiagramVisitor', () => {
          await expect(
             visitor.visit('/root', ['/root/A.ts'], makeOptions())
          ).rejects.toThrow();
+      });
+   });
+
+/** A document whose Mermaid diagram has the given numbers of components and relationships. */
+function diagramOfSize(elements: number, relationships: number): string {
+   const lines = ['C4Component', '   title Sized'];
+   for (let i = 0; i < elements; i++) lines.push(`   Component(c${i}, "C${i}", "TS", "Part")`);
+   for (let i = 0; i < relationships; i++) lines.push(`   Rel(c0, c${i % Math.max(1, elements)}, "uses")`);
+   return `Overview.\n\n\`\`\`mermaid\n${lines.join('\n')}\n\`\`\`\n\nNotes.`;
+}
+
+   // -------------------------------------------------------------------------
+   describe('diagram size budget', () => {
+      function setup(responses: string[]) {
+         const driver = makeChatDriver();
+         const stub = driver.getModelResponse as sinon.SinonStub;
+         responses.forEach((response, i) => stub.onCall(i).resolves(response));
+         const promptRepo = makePromptRepo();
+         const writer = makeFileWriter();
+         const visitor = new C4DiagramVisitor(
+            makeFileReader({ '/root/A.ts': 'export const a = 1;\n' }), writer, driver, promptRepo, [EC4DiagramType.kComponent]);
+         return { driver: stub, promptRepo, writer, visitor };
+      }
+
+      it('passes the element and relationship limits to the prompt', async () => {
+         const { promptRepo, visitor } = setup([diagramOfSize(3, 3)]);
+         await visitor.visit('/root', ['/root/A.ts'], makeOptions());
+
+         const params = (promptRepo.expandUserPrompt as sinon.SinonStub).firstCall.args[1] as Record<string, string>;
+         const budget = computeDiagramBudget(EC4DiagramType.kComponent, 1);
+         expect(params.maxElements).toBe(String(budget.maxElements));
+         expect(params.maxRelationships).toBe(String(budget.maxRelationships));
+         expect(params.revisionNote).toBe('');
+      });
+
+      it('regenerates once with size feedback when the diagram is too large, and writes the smaller one', async () => {
+         const { driver, promptRepo, writer, visitor } = setup([diagramOfSize(22, 50), diagramOfSize(4, 5)]);
+         await visitor.visit('/root', ['/root/A.ts'], makeOptions());
+
+         expect(driver.callCount).toBe(2);
+         const retryParams = (promptRepo.expandUserPrompt as sinon.SinonStub).secondCall.args[1] as Record<string, string>;
+         expect(retryParams.revisionNote).toContain('22 elements');
+         const written = (writer.writeFile as sinon.SinonStub).firstCall.args[1] as string;
+         expect(written).toContain(diagramOfSize(4, 5));
+      });
+
+      it('writes the second attempt with a warning when it is still too large', async () => {
+         const warn = sinon.stub(console, 'warn');
+         const { driver, writer, visitor } = setup([diagramOfSize(22, 50), diagramOfSize(15, 30)]);
+         await visitor.visit('/root', ['/root/A.ts'], makeOptions());
+
+         expect(driver.callCount).toBe(2);
+         expect((writer.writeFile as sinon.SinonStub).callCount).toBe(1);
+         expect(warn.calledOnce).toBe(true);
+         expect(String(warn.firstCall.args[0])).toContain('15 elements and 30 relationships');
       });
    });
 });

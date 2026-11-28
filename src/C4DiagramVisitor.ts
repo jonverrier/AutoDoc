@@ -51,6 +51,7 @@ import {
    isReadmeOutputStale
 } from './C4ReadmeUtils';
 import { IModuleHeaderStrategy } from './ModuleHeaderStrategy';
+import { computeDiagramBudget, generateDiagramWithinBudget } from './C4DiagramBudget';
 import { SentinelHeaderStrategy } from './SentinelHeaderStrategy';
 
 // Word-count scaling constants for section lengths.
@@ -58,6 +59,9 @@ const C4_INTRO_BASE_WORD_COUNT  = 60;
 const C4_DETAIL_BASE_WORD_COUNT = 80;
 const C4_WORDS_PER_ROOT_FILE    = 20;
 const C4_INTRO_FRACTION         = 0.4;  // 40% intro, 60% detail
+
+/** Prefix for warning lines written to stderr. */
+const WARNING_LOG_PREFIX = 'auto-doc: warning:';
 
 // Maps EC4DiagramType to its prompt ID.
 const C4_PROMPT_IDS: Record<EC4DiagramType, string> = {
@@ -109,6 +113,7 @@ export class C4DiagramVisitor implements IDirectoryVisitor {
             directoryPath,
             diagramType,
             moduleHeaders,
+            filePaths.length,
             introWords,
             detailWords,
             options
@@ -138,6 +143,7 @@ export class C4DiagramVisitor implements IDirectoryVisitor {
       directoryPath: string,
       diagramType: EC4DiagramType,
       moduleHeaders: string,
+      fileCount: number,
       introWords: number,
       detailWords: number,
       options: IDocGenOptions
@@ -169,20 +175,30 @@ export class C4DiagramVisitor implements IDirectoryVisitor {
          throw new InvalidOperationError(`Prompt not found: ${promptId}`);
       }
 
-      // Build the LLM call.
+      // Build the LLM call; regenerate once with feedback if the diagram is too large to read.
+      const budget       = computeDiagramBudget(diagramType, fileCount);
       const systemPrompt = this.promptRepo.expandSystemPrompt(prompt, {});
-      const userPrompt   = this.promptRepo.expandUserPrompt(prompt, {
-         moduleHeaders,
-         introWordCount: String(introWords),
-         detailWordCount: String(detailWords)
-      });
-      const generated = await this.chatDriver.getModelResponse(
-         systemPrompt,
-         userPrompt,
-         EVerbosity.kMedium
+      const result = await generateDiagramWithinBudget(
+         revisionNote => this.chatDriver.getModelResponse(
+            systemPrompt,
+            this.promptRepo.expandUserPrompt(prompt, {
+               moduleHeaders,
+               introWordCount: String(introWords),
+               detailWordCount: String(detailWords),
+               maxElements: String(budget.maxElements),
+               maxRelationships: String(budget.maxRelationships),
+               revisionNote
+            }),
+            EVerbosity.kMedium
+         ),
+         budget
       );
+      if (result.overBudget && result.size) {
+         console.warn(`${WARNING_LOG_PREFIX} diagram has ${result.size.elements} elements and ` +
+            `${result.size.relationships} relationships (limits ${budget.maxElements} and ${budget.maxRelationships}): ${outputPath}`);
+      }
 
-      await this.fileWriter.writeFile(outputPath, buildReadmeDatestamp(options.jobStartedAt) + generated);
+      await this.fileWriter.writeFile(outputPath, buildReadmeDatestamp(options.jobStartedAt) + result.text);
    }
 
    /**

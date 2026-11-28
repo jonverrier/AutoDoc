@@ -2,108 +2,55 @@
 
 ## Overview
 
-This directory implements a TypeScript documentation-generation pipeline that maintains module headers and produces Mermaid C4 architecture documents. A command-line entry point validates options, constructs visitors, and starts prioritized directory traversal. Interchangeable strategies support legacy sentinel headers and structured JSDoc headers while preserving existing source content. Diagram visitors consume module headers to generate directory documentation, and a finalization-stage rollup combines child documents with optional design intent. Shared utilities manage output naming, freshness, dates, and input fingerprints. Injected filesystem, prompt, and model services support testing and dry-run operation.
+This directory implements a configurable TypeScript documentation generator. Its command-line entry point validates options, assembles injected services, and runs prioritized visitors over a directory tree. Visitors generate or remove module headers, create Mermaid C4 documentation, and optionally consolidate directory diagrams into root-level summaries. Interchangeable header strategies support legacy sentinel comments and ownership-preserving JSDoc. Freshness checks, source hashes, input fingerprints, and diagram budgets limit unnecessary generation and keep outputs readable. Filesystem adapters supply source and document access, while an injected model service produces documentation from repository-managed prompts.
+
+## Component diagram
 
 ```mermaid
 C4Component
-    title AutoDoc Documentation Generator Components
+title TypeScript Documentation Generator
+UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
 
-    Person(operator, "Operator", "Runs documentation generation or header stripping")
-    System_Ext(model, "OpenAI", "Generates documentation from prompts")
-    System_Ext(files, "Local filesystem", "TypeScript sources, design documents, and generated Markdown")
+Container_Boundary(docgen, "Documentation generator") {
+    Component(entry, "CLI and Composition", "TypeScript", "generate-docs-cli.ts, VisitorFactory.ts: validate options and wire visitors, prompts, model and file adapters")
+    Component(traversal, "Directory Traversal", "TypeScript", "DirectoryTreeTraverser.ts: discover matching files, schedule visitors and run finalizers")
+    Component(headers, "Header Generation", "TypeScript", "ModuleHeaderVisitor.ts: assess freshness, request documentation and update source headers")
+    Component(diagrams, "Directory Diagrams", "TypeScript", "C4DiagramVisitor.ts: generate component and context README documents")
+    Component(rollup, "Root Rollups", "TypeScript", "RollupC4Visitor.ts: collect directory documentation and synthesize root summaries")
+    Component(strip, "Header Removal", "TypeScript", "StripHeaderVisitor.ts: remove legacy sentinel headers without model calls")
+    Component(strategies, "Header Strategies", "TypeScript", "HeaderStrategyFactory.ts, SentinelHeaderStrategy.ts, JsDocHeaderStrategy.ts: select header format, freshness rules and safe application")
+}
 
-    Container_Boundary(docgen, "AutoDoc TypeScript Directory") {
-        Component(cli, "generate-docs-cli.ts", "TypeScript CLI", "Validates options and starts the pipeline")
-        Component(factory, "VisitorFactory.ts", "Composition root", "Creates visitors and production file adapters")
-        Component(traverser, "DirectoryTreeTraverser.ts", "Traversal engine", "Visits directories and finalizes visitors in priority order")
-        Component(types, "DocGenTypes.ts", "Shared contracts", "Options, visitor interfaces, I/O abstractions, and enums")
+System_Ext(model, "OpenAI Model Service", "Generates documentation through an injected chat driver")
+System_Ext(files, "Local Filesystem", "Source files, generated Markdown and optional design documents")
 
-        Component(headerVisitor, "ModuleHeaderVisitor.ts", "Directory visitor", "Generates module headers at first priority")
-        Component(diagramVisitor, "C4DiagramVisitor.ts", "Directory visitor", "Generates directory C4 documents at second priority")
-        Component(rollupVisitor, "RollupC4Visitor.ts", "Directory visitor", "Collects child documentation and generates root rollups")
-        Component(stripVisitor, "StripHeaderVisitor.ts", "Directory visitor", "Removes legacy sentinel headers without model calls")
+Container_Boundary(support, "Shared support") {
+    Component(helpers, "Documentation Policies and Text Support", "TypeScript", "C4DiagramBudget.ts, C4ReadmeUtils.ts, DesignContextUtils.ts, JsDocHeaderExtract.ts, ModuleHeaderExtract.ts, DocGenTypes.ts, ModuleHeaderStrategy.ts, PromptIds.ts")
+}
 
-        Component(strategyFactory, "HeaderStrategyFactory.ts", "Strategy factory", "Selects the requested header style")
-        Component(strategy, "ModuleHeaderStrategy.ts", "Strategy contract", "Defines extraction, freshness, prompting, and application")
-        Component(sentinel, "SentinelHeaderStrategy.ts", "Header strategy", "Maintains date-based sentinel headers")
-        Component(jsdoc, "JsDocHeaderStrategy.ts", "Header strategy", "Maintains hash-based JSDoc headers and validates generated JSON")
-        Component(legacyExtract, "ModuleHeaderExtract.ts", "Text utilities", "Extracts, removes, and builds sentinel blocks")
-        Component(jsdocExtract, "JsDocHeaderExtract.ts", "Text utilities", "Parses and rebuilds JSDoc while preserving human content")
-
-        Component(readme, "C4ReadmeUtils.ts", "Artifact utilities", "Output filenames, dates, freshness, and rollup hashes")
-        Component(design, "DesignContextUtils.ts", "Context loader", "Discovers and formats human-authored design intent")
-        Component(promptIds, "PromptIds.ts", "Prompt identifiers", "Identifies header, diagram, and rollup prompts")
-        Component(prompts, "Prompts.json", "Prompt definitions", "Bundled documentation-generation templates")
-    }
-
-    Container_Boundary(dependencies, "External Runtime Dependencies") {
-        Component(repository, "@jonverrier/prompt-repository", "Library", "Prompt repository, OpenAI driver, verbosity, and errors")
-        Component(validation, "ajv", "Library", "Validates structured JSDoc responses")
-        Component(textLibraries, "comment-parser and word-wrap", "Libraries", "Parse comments and wrap generated prose")
-        Component(globbing, "minimatch", "Library", "Matches filenames against visitor file specifications")
-    }
-
-    Rel(operator, cli, "Invokes")
-    Rel(cli, types, "Builds options using shared enums")
-    Rel(cli, factory, "Requests configured visitors")
-    Rel(cli, traverser, "Detects nested sources and starts traversal")
-    Rel(cli, readme, "Validates output filenames")
-
-    Rel(factory, headerVisitor, "Creates when enabled")
-    Rel(factory, diagramVisitor, "Creates for requested diagrams")
-    Rel(factory, rollupVisitor, "Creates when rollup is enabled")
-    Rel(factory, stripVisitor, "Creates in strip mode")
-    Rel(factory, strategyFactory, "Creates shared header strategy")
-    Rel(factory, repository, "Initializes prompt and model services outside strip mode")
-    Rel(factory, prompts, "Loads prompt definitions")
-    Rel(factory, files, "Provides injected file readers and writers")
-
-    Rel(traverser, types, "Uses visitor and I/O contracts")
-    Rel(traverser, globbing, "Matches filenames")
-    Rel(traverser, files, "Lists directories and inspects metadata")
-    Rel(traverser, headerVisitor, "Invokes first")
-    Rel(traverser, diagramVisitor, "Invokes second")
-    Rel(traverser, rollupVisitor, "Invokes third and finalizes after traversal")
-    Rel(traverser, stripVisitor, "Invokes in strip mode")
-
-    Rel(strategyFactory, sentinel, "Creates")
-    Rel(strategyFactory, jsdoc, "Creates")
-    Rel(sentinel, strategy, "Implements")
-    Rel(jsdoc, strategy, "Implements")
-    Rel(headerVisitor, strategy, "Delegates header lifecycle")
-    Rel(diagramVisitor, strategy, "Extracts module headers")
-    Rel(rollupVisitor, strategy, "Extracts root module headers")
-
-    Rel(sentinel, legacyExtract, "Extracts and replaces sentinel blocks")
-    Rel(sentinel, readme, "Checks date freshness")
-    Rel(sentinel, promptIds, "Selects header prompt")
-    Rel(jsdoc, jsdocExtract, "Hashes, parses, and assembles headers")
-    Rel(jsdoc, legacyExtract, "Detects and migrates legacy headers")
-    Rel(jsdoc, validation, "Validates generated JSON")
-    Rel(jsdoc, promptIds, "Selects structured header prompt")
-    Rel(jsdocExtract, legacyExtract, "Removes legacy headers before source hashing")
-    Rel(jsdocExtract, textLibraries, "Parses tags and wraps text")
-    Rel(legacyExtract, readme, "Formats and parses dates")
-    Rel(stripVisitor, legacyExtract, "Removes legacy sentinel blocks")
-
-    Rel(diagramVisitor, readme, "Checks freshness and stamps output")
-    Rel(diagramVisitor, promptIds, "Selects diagram prompts")
-    Rel(rollupVisitor, readme, "Checks freshness and ordered input hashes")
-    Rel(rollupVisitor, design, "Loads optional design context")
-    Rel(rollupVisitor, promptIds, "Selects rollup prompts")
-    Rel(design, files, "Reads through injected file access")
-
-    Rel(headerVisitor, repository, "Uses injected prompts and model service")
-    Rel(diagramVisitor, repository, "Uses injected prompts and model service")
-    Rel(rollupVisitor, repository, "Uses injected prompts and model service")
-    Rel(repository, model, "Requests generated documentation")
+Rel(entry, traversal, "Runs with configured visitors")
+Rel(traversal, headers, "Visits first when enabled")
+Rel(traversal, diagrams, "Visits after header generation")
+Rel(traversal, rollup, "Collects inputs and invokes finalization")
+Rel(traversal, strip, "Visits in strip mode")
+Rel(headers, strategies, "Checks freshness and applies generated headers")
+Rel(diagrams, strategies, "Extracts module headers")
+Rel(rollup, strategies, "Extracts root module headers")
+Rel(headers, model, "Requests module documentation")
+Rel(diagrams, model, "Requests directory diagrams")
+Rel(rollup, model, "Requests consolidated diagrams")
+Rel(traversal, files, "Lists directories and checks entries")
+Rel(headers, files, "Reads and updates source files through adapters")
+Rel(diagrams, files, "Reads inputs and writes directory Markdown")
+Rel(rollup, files, "Reads summaries and design context; writes root Markdown")
+Rel(strip, files, "Reads and rewrites source files")
 ```
 
-## Key Components
+## Key components
 
-- **CLI and composition:** `generate-docs-cli` validates operating modes and delegates wiring to `VisitorFactory`, which supplies filesystem adapters, prompt services, and a shared header strategy. Strip mode avoids chat initialization.
-- **Traversal:** `DirectoryTreeTraverser` processes matching directories depth-first, running visitors before children in priority order. Finalizers execute only after successful traversal.
-- **Header lifecycle:** `ModuleHeaderVisitor` coordinates generation through `IModuleHeaderStrategy`. Sentinel headers use date-based freshness; JSDoc headers use source hashes, schema validation, and ownership-aware preservation.
-- **Diagram generation:** `C4DiagramVisitor` runs after header updates. `RollupC4Visitor` accumulates child README content and synthesizes root summaries during finalization, optionally incorporating design context.
-- **Shared infrastructure:** `C4ReadmeUtils` centralizes artifact naming, freshness, and rollup fingerprints. Extraction utilities isolate text transformations, while `PromptIds` identifies bundled prompts. `DocGenTypes` supplies contracts across the pipeline.
-- **Safe operation:** Dry runs assess inputs without generation writes; `StripHeaderVisitor` removes only legacy sentinel blocks.
+- **CLI and composition** validate modes and construct production adapters. Strip mode bypasses chat initialization; generation visitors share one selected header strategy.
+- **Traversal** processes directories depth-first, running visitors sequentially by priority. Finalizers run only after successful traversal, enabling rollup synthesis.
+- **Header generation and strategies** separate model orchestration from formatting policy. Sentinel headers use dated freshness; JSDoc uses source hashes and preserves human-owned content.
+- **Directory diagrams and rollups** consume module headers and child documentation respectively. Rollups can incorporate design intent; freshness and input fingerprints govern regeneration.
+- **Shared support** provides extraction, date handling, hashing, prompt identifiers, contracts, and diagram size checks. Utility dependencies are intentionally omitted.
+- **Runtime integrations** are filesystem access and OpenAI. Prompt repository, minimatch, ajv, comment-parser, and word-wrap are libraries, not external systems. Dry runs suppress model calls and writes.

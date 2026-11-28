@@ -139,6 +139,12 @@ Root rollup READMEs now carry a second comment under the datestamp:
 
 The hash covers everything the rollup summarises: the subdirectory READMEs, the root module headers and the design doc. The rollup is regenerated only when it is missing, older than the time window, or its inputs have changed. Previously it was regenerated on every run on the same day as its inputs. Existing rollups without the new line are regenerated once.
 
+### Smaller, readable diagrams
+
+Generated C4 diagrams are now kept to a readable size. Component diagrams group related modules into logical components (with their file names in the description) instead of one box per file, leave out shared type/utility modules and third-party libraries (mentioned in the notes instead), and use at most 4–12 elements depending on how many files they summarise. Context diagrams show the system as one box with its users and external systems (4–8 elements). Each diagram may have about 1.5 relationships per element, and starts with `UpdateLayoutConfig` so shapes are laid out three per row in flow order.
+
+If a generated diagram is over its limits, AutoDoc asks once more with feedback; if the second attempt is still too large it is written anyway with a warning. Existing generated READMEs keep their current diagrams until they are next regenerated (when older than the time window).
+
 ### Other changes
 
 - `--dry-run` now says why each header would be updated, e.g. `would update module header (missing)`, `(expired)` or `(changed)`.

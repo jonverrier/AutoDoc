@@ -26,6 +26,7 @@ src/
   StripHeaderVisitor.ts     kFirst — --strip-headers mode only; removes sentinel blocks, no LLM
   DesignContextUtils.ts     Design.md/DESIGN.md discovery for rollup context
   C4ReadmeUtils.ts          Output filenames, datestamp/staleness helpers
+  C4DiagramBudget.ts        Diagram size limits, Mermaid measurement, one over-budget retry
   ModuleHeaderExtract.ts    Header block extraction from .ts sources
   ModuleHeaderStrategy.ts   IModuleHeaderStrategy contract (EHeaderStyle is in DocGenTypes)
   SentinelHeaderStrategy.ts Default sentinel-style header strategy
@@ -52,6 +53,8 @@ Execution order per directory (ascending priority):
 Before traversal, when `--rollup` is set, `detectSubdirectorySources()` sets `IDocGenOptions.hasSubdirectorySources`.
 
 The header style comes from `--header-style` (`IDocGenOptions.headerStyle`, default `sentinel`). `VisitorFactory` passes `HeaderStrategyFactory.create(options.headerStyle)` to every header-using visitor. CLI names are mapped in `HEADER_STYLE_CLI_NAMES`, which must cover every `EHeaderStyle`. Strategies with an `outputSchema` get `getConstrainedModelResponse`; unusable output leaves the file unchanged with a warning. Prompt templates in `Prompts.json` must not contain literal braces other than `{parameter}` placeholders. User-facing documentation for header styles, `--strip-headers` and rollup freshness is in `MIGRATION.md`; keep it in step with behaviour changes.
+
+Diagram size: `C4DiagramVisitor` and `RollupC4Visitor` pass `maxElements`/`maxRelationships` from `computeDiagramBudget()` to the C4 prompts and generate through `generateDiagramWithinBudget()`: one retry with a `revisionNote` if the Mermaid is over budget, then a warning if it still is. Keep the four C4 prompts' size, grouping and layout instructions consistent.
 
 Output filenames come from `IDocGenOptions.componentOutputFile` and `contextOutputFile` (defaults in `DEFAULT_C4_OUTPUT_FILES`, validated by `validateC4OutputFilename()`).
 

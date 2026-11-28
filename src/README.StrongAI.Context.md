@@ -2,30 +2,30 @@
 
 ## Overview
 
-AutoDoc is a command-line documentation generator for TypeScript projects. It traverses source directories, maintains generated module headers, and produces Mermaid C4 documentation, including optional root-level rollups. Developers select generation modes, header styles, freshness windows, and output filenames through CLI options. The system reads project sources and optional human-authored design documents, retrieves bundled prompt templates, and calls an OpenAI model to generate documentation. Results are written back to source files and Markdown artifacts. Dry runs assess planned changes, while strip mode removes legacy headers without model calls.
+AutoDoc is a command-line documentation generator for TypeScript projects. Developers run it against a source directory to generate or refresh module headers and Mermaid C4 architecture documents, optionally consolidating directory documentation into root-level summaries. It reads source files, existing documentation, and optional human-authored design intent from the local filesystem, then uses OpenAI to generate documentation when needed. Generated headers and Markdown files are written back to the project. Configurable freshness checks limit regeneration, dry runs preview changes, and strip mode removes legacy generated headers without model calls.
 
 ```mermaid
 C4Context
-    title AutoDoc Documentation Generator - System Context
+    title AutoDoc Documentation Generator Context
+    UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
 
-    Person(developer, "Developer", "Configures and runs documentation generation, dry runs, or header removal")
+    Person(developer, "Developer", "Configures and runs documentation generation or header removal")
 
     System_Boundary(autodocBoundary, "AutoDoc System Boundary") {
-        System(autodoc, "AutoDoc", "Traverses TypeScript projects and maintains module headers and C4 Markdown documentation")
+        System(autodoc, "AutoDoc", "Generates TypeScript module headers and Mermaid C4 documentation")
     }
 
-    System_Ext(projectFiles, "Project Filesystem", "TypeScript sources, design documents, existing documentation, and generated artifacts")
-    System_Ext(openai, "OpenAI API", "Generates module documentation and Mermaid C4 documentation")
+    System_Ext(filesystem, "Local Project Filesystem", "Stores source files, design documents, existing documentation, and generated outputs")
+    System_Ext(openai, "OpenAI API", "Generates documentation from supplied prompts and project context")
 
-    Rel(developer, autodoc, "Runs CLI with configuration and receives diagnostics")
-    Rel(autodoc, projectFiles, "Reads sources and design context; writes headers and Markdown", "Local filesystem I/O")
-    Rel(autodoc, openai, "Submits expanded prompts and receives generated text or structured JSON", "OpenAI chat driver")
+    Rel(developer, autodoc, "Runs CLI with directory, modes, and freshness options")
+    Rel(autodoc, filesystem, "Reads project context and writes headers and Markdown", "Filesystem I/O")
+    Rel(autodoc, openai, "Submits prompts and receives generated documentation", "API")
 ```
 
 ## Key Components and External Interactions
 
-- **CLI and orchestration:** Argument parsing configures prioritized visitors. Traversal processes matching directories sequentially, updates headers before diagrams, and finalizes optional root rollups after successful traversal.
-- **Project filesystem:** Injected readers and writers access TypeScript sources, generated README files, and optional design documents. Freshness dates, source hashes, and rollup input hashes avoid unnecessary regeneration.
-- **OpenAI integration:** The prompt-repository package supplies the chat driver and in-memory prompt repository, populated from bundled `Prompts.json`. Generation uses prompt identifiers; production chat initialization requires `OPENAI_API_KEY`. Strip mode bypasses initialization.
-- **Header strategies:** Sentinel and JSDoc strategies control extraction, freshness, prompting, and replacement. JSDoc output is schema-validated with AJV and preserves human-owned content.
-- **Supporting libraries:** Node.js provides filesystem, path, and hashing operations; minimatch filters filenames, while comment-parser and word-wrap support JSDoc handling. These are implementation dependencies, not separate external services.
+- **AutoDoc:** The single system coordinates directory traversal, header generation, diagram generation, and optional root-level rollups. Header processing precedes diagrams so architecture prompts use updated module descriptions. Generation respects freshness checks and diagram-size budgets.
+- **Developer:** Invokes the CLI and selects source patterns, header style, diagram types, freshness windows, rollups, or dry-run behavior. Strip mode removes legacy sentinel headers without contacting a model.
+- **Local project filesystem:** Supplies TypeScript sources, existing generated documents, and optional design-intent documents. AutoDoc updates source headers and writes C4 Markdown outputs, using dates and input hashes to determine whether regeneration is necessary.
+- **OpenAI API:** Receives prompts containing relevant project context and returns generated prose, diagrams, or structured header content. Normal production initialization requires `OPENAI_API_KEY`; strip mode bypasses it. Prompt definitions are bundled locally, not retrieved from an external prompt service.

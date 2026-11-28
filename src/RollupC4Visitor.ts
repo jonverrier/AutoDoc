@@ -49,6 +49,7 @@ import {
    isRollupOutputStale
 } from './C4ReadmeUtils';
 import { IModuleHeaderStrategy } from './ModuleHeaderStrategy';
+import { computeDiagramBudget, generateDiagramWithinBudget } from './C4DiagramBudget';
 import { SentinelHeaderStrategy } from './SentinelHeaderStrategy';
 import { c4ComponentRollupPromptId, c4ContextRollupPromptId } from './PromptIds';
 import {
@@ -62,6 +63,9 @@ const ROLLUP_INTRO_BASE_WORD_COUNT  = 80;
 const ROLLUP_DETAIL_BASE_WORD_COUNT = 120;
 const ROLLUP_WORDS_PER_SUBDIR       = 25;
 const ROLLUP_INTRO_FRACTION         = 0.4;
+
+/** Prefix for warning lines written to stderr. */
+const WARNING_LOG_PREFIX = 'auto-doc: warning:';
 
 /** Label used for root-level module headers in rollup prompts. */
 const ROOT_MODULE_HEADERS_SECTION = '(root)';
@@ -237,23 +241,33 @@ export class RollupC4Visitor implements IDirectoryVisitor {
          + (designContextForPrompt ? 1 : 0);
       const { introWords, detailWords } = this.computeWordCounts(inputSectionCount);
 
+      const budget       = computeDiagramBudget(diagramType, inputSectionCount);
       const systemPrompt = this.promptRepo.expandSystemPrompt(prompt, {});
-      const userPrompt   = this.promptRepo.expandUserPrompt(prompt, {
-         subdirectorySummaries,
-         rootModuleHeaders,
-         designContext: designContextForPrompt,
-         introWordCount: String(introWords),
-         detailWordCount: String(detailWords)
-      });
-      const generated = await this.chatDriver.getModelResponse(
-         systemPrompt,
-         userPrompt,
-         EVerbosity.kMedium
+      const result = await generateDiagramWithinBudget(
+         revisionNote => this.chatDriver.getModelResponse(
+            systemPrompt,
+            this.promptRepo.expandUserPrompt(prompt, {
+               subdirectorySummaries,
+               rootModuleHeaders,
+               designContext: designContextForPrompt,
+               introWordCount: String(introWords),
+               detailWordCount: String(detailWords),
+               maxElements: String(budget.maxElements),
+               maxRelationships: String(budget.maxRelationships),
+               revisionNote
+            }),
+            EVerbosity.kMedium
+         ),
+         budget
       );
+      if (result.overBudget && result.size) {
+         console.warn(`${WARNING_LOG_PREFIX} rollup diagram has ${result.size.elements} elements and ` +
+            `${result.size.relationships} relationships (limits ${budget.maxElements} and ${budget.maxRelationships}): ${outputPath}`);
+      }
 
       await this.fileWriter.writeFile(
          outputPath,
-         buildReadmeDatestamp(options.jobStartedAt) + buildRollupInputsStamp(inputsHash) + generated
+         buildReadmeDatestamp(options.jobStartedAt) + buildRollupInputsStamp(inputsHash) + result.text
       );
    }
 }

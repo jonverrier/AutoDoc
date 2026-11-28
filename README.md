@@ -27,7 +27,7 @@ C4 is built for “just enough” documentation: enough to onboard people and na
 
 - **Traverses** your project (by default skips `node_modules`, `dist`, `.git`).
 - **Module headers** – For each `.ts`/`.tsx` file it adds or refreshes an LLM-generated module summary, in one of two styles (see [Module header styles](#module-header-styles)): a marked comment block (default), or a standard JSDoc `@module` block that keeps your own text and adds `@remarks`, `@requires` and `@provides`.
-- **C4 diagrams** – For each directory it can write generated markdown files (default names below).
+- **C4 diagrams** – For each directory it can write generated markdown files (default names below). Diagrams are kept small enough to read: related modules are grouped into components, and the number of boxes and relationships is capped (AutoDoc retries once if the LLM draws too many).
 - **Rollup (`--rollup`)** – For nested source trees, synthesizes package-level summaries at the scan root from subdirectory docs, root-level module headers, and optional human-authored design intent (`Design.md` / `DESIGN.md`). Skipped for flat trees. Never modifies your project `README.md` or design files.
 - **Time windows** – You choose how old generated content can be before it’s refreshed (one week, two weeks, or one month). JSDoc headers refresh only when the code changes.
 
