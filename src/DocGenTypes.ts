@@ -40,9 +40,11 @@ export enum EC4DiagramType {
 /**
  * Supported module header styles.
  * kSentinel: LLM text in `//` lines between StrongAI sentinel markers (default).
+ * kJsDoc: one standard JSDoc `@module` block, enhanced with tool-owned tags.
  */
 export enum EHeaderStyle {
-   kSentinel = 'kSentinel'
+   kSentinel = 'kSentinel',
+   kJsDoc    = 'kJsDoc'
 }
 
 /**

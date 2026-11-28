@@ -19,6 +19,7 @@ import {
 import { IChatDriver, IPromptRepository, IPrompt } from '@jonverrier/prompt-repository';
 import { moduleHeaderCommentPromptId } from '../src/PromptIds';
 import { makeTestDocGenOptions } from './testDocGenOptions';
+import { JsDocHeaderStrategy } from '../src/JsDocHeaderStrategy';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -258,6 +259,90 @@ export class AzureOpenAIChatDriver {}
          await expect(
             visitor.visit('/root', ['/root/A.ts'], makeOptions())
          ).rejects.toThrow();
+      });
+   });
+
+   // -------------------------------------------------------------------------
+   describe('structured output (JSDoc strategy)', () => {
+      const JSDOC_OUTPUT = {
+         description: 'Schedules workouts.',
+         remarks: 'MyClass is the entry point.',
+         requires: [{ module: 'somewhere', why: 'helpers' }],
+         provides: [{ symbol: 'MyClass', what: 'scheduling' }]
+      };
+
+      function makeStructuredDriver(output: unknown): IChatDriver {
+         return {
+            getModelResponse:            sinon.stub().resolves('unused'),
+            getConstrainedModelResponse: sinon.stub().resolves(output)
+         } as unknown as IChatDriver;
+      }
+
+      it('requests schema-constrained output and writes a JSDoc block', async () => {
+         const writer  = makeFileWriter();
+         const driver  = makeStructuredDriver(JSDOC_OUTPUT);
+         const strategy = new JsDocHeaderStrategy();
+         const visitor = new ModuleHeaderVisitor(makeFileReader(SAMPLE_SOURCE), writer, driver, makePromptRepo(), strategy);
+
+         await visitor.visit('/root', ['/root/MyModule.ts'], makeOptions());
+
+         const constrained = driver.getConstrainedModelResponse as sinon.SinonStub;
+         expect(constrained.callCount).toBe(1);
+         expect(constrained.firstCall.args[3]).toBe(strategy.outputSchema);
+         expect(constrained.firstCall.args[4]).toBeNull();
+         expect((driver.getModelResponse as sinon.SinonStub).callCount).toBe(0);
+
+         const written = (writer.writeFile as sinon.SinonStub).firstCall.args[1] as string;
+         expect(written.startsWith('/**\n * @module MyModule\n * Schedules workouts.')).toBe(true);
+         expect(written).not.toContain('StrongAI');
+      });
+
+      it('leaves the file unchanged and warns when the LLM returns no usable JSON', async () => {
+         const warn    = sinon.stub(console, 'warn');
+         const writer  = makeFileWriter();
+         const visitor = new ModuleHeaderVisitor(
+            makeFileReader(SAMPLE_SOURCE), writer, makeStructuredDriver(null), makePromptRepo(), new JsDocHeaderStrategy());
+
+         await visitor.visit('/root', ['/root/MyModule.ts'], makeOptions());
+
+         expect((writer.writeFile as sinon.SinonStub).callCount).toBe(0);
+         expect(warn.calledOnce).toBe(true);
+         expect(String(warn.firstCall.args[0])).toContain('/root/MyModule.ts');
+      });
+
+      it('skips a file whose JSDoc header matches the current source', async () => {
+         const strategy = new JsDocHeaderStrategy();
+         const fresh = strategy.applyHeader(SAMPLE_SOURCE, JSDOC_OUTPUT, new Date(2024, 0, 1), '/root/MyModule.ts').source!;
+         const driver = makeStructuredDriver(JSDOC_OUTPUT);
+         const writer = makeFileWriter();
+         const visitor = new ModuleHeaderVisitor(makeFileReader(fresh), writer, driver, makePromptRepo(), strategy);
+
+         await visitor.visit('/root', ['/root/MyModule.ts'], makeOptions());
+
+         expect((driver.getConstrainedModelResponse as sinon.SinonStub).callCount).toBe(0);
+         expect((writer.writeFile as sinon.SinonStub).callCount).toBe(0);
+      });
+
+      it("passes the strategy's own word target to the prompt", async () => {
+         const promptRepo = makePromptRepo();
+         const strategy = new JsDocHeaderStrategy();
+         const visitor = new ModuleHeaderVisitor(
+            makeFileReader(SAMPLE_SOURCE), makeFileWriter(), makeStructuredDriver(JSDOC_OUTPUT), promptRepo, strategy);
+
+         await visitor.visit('/root', ['/root/MyModule.ts'], makeOptions());
+
+         const params = (promptRepo.expandUserPrompt as sinon.SinonStub).firstCall.args[1] as Record<string, string>;
+         expect(params.wordCount).toBe(String(strategy.targetWordCount));
+      });
+
+      it('logs the stale reason in dry-run mode', async () => {
+         const log     = sinon.stub(console, 'log');
+         const visitor = new ModuleHeaderVisitor(
+            makeFileReader(SAMPLE_SOURCE), makeFileWriter(), makeStructuredDriver(JSDOC_OUTPUT), makePromptRepo(), new JsDocHeaderStrategy());
+
+         await visitor.visit('/root', ['/root/MyModule.ts'], makeOptions({ dryRun: true }));
+
+         expect(log.calledWithMatch('would update module header (missing): /root/MyModule.ts')).toBe(true);
       });
    });
 });

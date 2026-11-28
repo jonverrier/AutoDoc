@@ -61,7 +61,7 @@ Stages communicate through **well-defined file formats**, not through shared in-
 
 | Artifact | Writer | Readers |
 |----------|--------|---------|
-| StrongAI sentinel block in `.ts`/`.tsx` | `ModuleHeaderVisitor` | `C4DiagramVisitor`, `RollupC4Visitor` (via the shared `IModuleHeaderStrategy`) |
+| Module header in `.ts`/`.tsx` (sentinel block or `@module` JSDoc with `@autodoc` stamp, per `--header-style`) | `ModuleHeaderVisitor` | `C4DiagramVisitor`, `RollupC4Visitor` (via the shared `IModuleHeaderStrategy`) |
 | Generated C4 markdown with datestamp | `C4DiagramVisitor` | `RollupC4Visitor` |
 | Root rollup markdown | `RollupC4Visitor.finalize()` | (human / downstream tools) |
 
@@ -127,6 +127,7 @@ Pure types, constants, and parsing helpers with **no imports from visitors, trav
 | `SentinelHeaderStrategy.ts` | Sentinel-style strategy (default): wraps `ModuleHeaderExtract` and owns the header insertion point |
 | `HeaderStrategyFactory.ts` | Creates the strategy for an `EHeaderStyle` (exhaustive switch) |
 | `JsDocHeaderExtract.ts` | JSDoc module headers: find the `@module` block, decide human vs tool ownership, parse/format the `@autodoc` stamp, compute source/description hashes, rebuild the block with a guard that human content is unchanged |
+| `JsDocHeaderStrategy.ts` | JSDoc-style strategy (`--header-style jsdoc`): JSON-schema output validated with `ajv`, staleness by source hash only, migrates legacy sentinel headers |
 | `C4ReadmeUtils.ts` | Output filenames, validation, README datestamp, staleness helpers (`isArtifactDateStale`, `isReadmeOutputStale`) |
 
 **Dependency rule:** may import `DocGenTypes` and other Layer 1 modules only (plus external `@jonverrier/prompt-repository` for errors in validators). `JsDocHeaderExtract` also uses `comment-parser` (JSDoc parsing), `word-wrap` (prose wrapping) and Node's `crypto` (hashes). Prefer established libraries over hand-written parsing.

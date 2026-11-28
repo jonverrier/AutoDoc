@@ -9,6 +9,7 @@ import { InvalidParameterError } from '@jonverrier/prompt-repository';
 import { EHeaderStyle } from './DocGenTypes';
 import { IModuleHeaderStrategy } from './ModuleHeaderStrategy';
 import { SentinelHeaderStrategy } from './SentinelHeaderStrategy';
+import { JsDocHeaderStrategy } from './JsDocHeaderStrategy';
 
 /**
  * Factory for module header strategies.
@@ -22,6 +23,8 @@ export class HeaderStrategyFactory {
       switch (style) {
          case EHeaderStyle.kSentinel:
             return new SentinelHeaderStrategy();
+         case EHeaderStyle.kJsDoc:
+            return new JsDocHeaderStrategy();
          default: {
             const unhandled: never = style;
             throw new InvalidParameterError(`Unsupported header style: ${String(unhandled)}`);

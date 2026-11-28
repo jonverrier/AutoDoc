@@ -13,10 +13,24 @@ import { EHeaderStyle, IDocGenOptions } from './DocGenTypes';
  * Why a module header needs regenerating.
  * kMissing: no generated header is present.
  * kExpired: the header is older than the configured time window.
+ * kChanged: the source has changed since the header was generated.
  */
 export enum EHeaderStaleReason {
    kMissing = 'kMissing',
-   kExpired = 'kExpired'
+   kExpired = 'kExpired',
+   kChanged = 'kChanged'
+}
+
+/**
+ * Result of applying LLM output to a source file.
+ * @property source - Updated source, or null when the output was unusable and the file must be left unchanged
+ * @property warnings - Problems to report (always non-empty when source is null)
+ * @property notes - Informational messages about the update, e.g. folded remarks
+ */
+export interface IHeaderApplyResult {
+   source: string | null;
+   warnings: string[];
+   notes: string[];
 }
 
 /**
@@ -28,6 +42,15 @@ export interface IModuleHeaderStrategy {
 
    /** Prompt used to generate the header text. */
    readonly promptId: string;
+
+   /** Target word count passed to the prompt for the generated text. */
+   readonly targetWordCount: number;
+
+   /**
+    * JSON schema the LLM output must match, or null when the strategy takes plain text.
+    * When set, the caller requests structured output and passes the parsed JSON (or null) to applyHeader().
+    */
+   readonly outputSchema: Record<string, unknown> | null;
 
    /**
     * Returns the header text used as input to C4 and rollup prompts.
@@ -58,9 +81,11 @@ export interface IModuleHeaderStrategy {
 
    /**
     * Returns the source with its generated header replaced by one built from the LLM output.
+    * Unusable output is reported in the result (source null), not thrown.
     * @param source - Full TypeScript source text
-    * @param llmOutput - Raw LLM response
+    * @param llmOutput - Plain text when outputSchema is null; otherwise parsed JSON, or null when parsing failed
     * @param jobStartedAt - Job timestamp recorded in the new header
+    * @param filePath - Path of the file, used to name a new module block
     */
-   applyHeader(source: string, llmOutput: string, jobStartedAt: Date): string;
+   applyHeader(source: string, llmOutput: unknown, jobStartedAt: Date, filePath: string): IHeaderApplyResult;
 }

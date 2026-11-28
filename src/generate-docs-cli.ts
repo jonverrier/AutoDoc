@@ -26,7 +26,8 @@ const STRIP_MODE_TIME_WINDOW = ETimeWindow.kOneMonth;
 
 /** CLI names for each header style. Must cover every EHeaderStyle. */
 const HEADER_STYLE_CLI_NAMES: Record<EHeaderStyle, string> = {
-   [EHeaderStyle.kSentinel]: 'sentinel'
+   [EHeaderStyle.kSentinel]: 'sentinel',
+   [EHeaderStyle.kJsDoc]:    'jsdoc'
 };
 
 /** Header style used when --header-style is not given. */
@@ -62,6 +63,8 @@ function printUsage(): void {
    console.log('  --one-week           Regenerate headers older than 1 week');
    console.log('  --two-weeks          Regenerate headers older than 2 weeks');
    console.log('  --one-month          Regenerate headers older than 1 month');
+   console.log('                       With --header-style jsdoc, headers refresh only when the source changes;');
+   console.log('                       the time window then applies to generated C4 markdown only.');
    console.log('');
    console.log('Diagram flags (optional, may be combined):');
    console.log('  --c4component        Generate C4 Component diagrams');

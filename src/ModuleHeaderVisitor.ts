@@ -30,11 +30,19 @@ import {
    IDirectoryVisitor
 } from './DocGenTypes';
 
-import { IModuleHeaderStrategy } from './ModuleHeaderStrategy';
+import { EHeaderStaleReason, IModuleHeaderStrategy } from './ModuleHeaderStrategy';
 import { SentinelHeaderStrategy } from './SentinelHeaderStrategy';
 
-// Target word count for the LLM-generated comment block.
-const MODULE_COMMENT_WORD_COUNT = 150;
+/** Prefixes for warning and informational log lines. */
+const WARNING_LOG_PREFIX = 'auto-doc: warning:';
+const INFO_LOG_PREFIX    = 'auto-doc:';
+
+/** Dry-run labels for each stale reason. */
+const STALE_REASON_LABELS: Record<EHeaderStaleReason, string> = {
+   [EHeaderStaleReason.kMissing]: 'missing',
+   [EHeaderStaleReason.kExpired]: 'expired',
+   [EHeaderStaleReason.kChanged]: 'changed'
+};
 
 /**
  * Directory visitor that generates module-level header comments using an LLM.
@@ -79,13 +87,14 @@ export class ModuleHeaderVisitor implements IDirectoryVisitor {
    private async processFile(filePath: string, options: IDocGenOptions): Promise<void> {
       const source = await this.fileReader.readFile(filePath);
 
-      if (this.headerStrategy.staleReason(source, options) === null) {
+      const staleReason = this.headerStrategy.staleReason(source, options);
+      if (staleReason === null) {
          // Header is present and fresh — skip
          return;
       }
 
       if (options.dryRun) {
-         console.log(`${DRY_RUN_LOG_PREFIX} would update module header: ${filePath}`);
+         console.log(`${DRY_RUN_LOG_PREFIX} would update module header (${STALE_REASON_LABELS[staleReason]}): ${filePath}`);
          return;
       }
 
@@ -100,16 +109,34 @@ export class ModuleHeaderVisitor implements IDirectoryVisitor {
       const systemPrompt = this.promptRepo.expandSystemPrompt(prompt, {});
       const userPrompt   = this.promptRepo.expandUserPrompt(
          prompt,
-         this.headerStrategy.buildPromptParameters(source, MODULE_COMMENT_WORD_COUNT)
+         this.headerStrategy.buildPromptParameters(source, this.headerStrategy.targetWordCount)
       );
-      const generatedComment = await this.chatDriver.getModelResponse(
-         systemPrompt,
-         userPrompt,
-         EVerbosity.kMedium
-      );
+      const schema = this.headerStrategy.outputSchema;
+      const llmOutput: unknown = schema
+         ? await this.chatDriver.getConstrainedModelResponse<unknown>(
+            systemPrompt,
+            userPrompt,
+            EVerbosity.kMedium,
+            schema,
+            null
+         )
+         : await this.chatDriver.getModelResponse(
+            systemPrompt,
+            userPrompt,
+            EVerbosity.kMedium
+         );
 
       // Build and write the updated file
-      const updatedSource = this.headerStrategy.applyHeader(source, generatedComment, options.jobStartedAt);
-      await this.fileWriter.writeFile(filePath, updatedSource);
+      const result = this.headerStrategy.applyHeader(source, llmOutput, options.jobStartedAt, filePath);
+      for (const warning of result.warnings) {
+         console.warn(`${WARNING_LOG_PREFIX} ${warning}: ${filePath}`);
+      }
+      if (result.source === null) {
+         return;
+      }
+      for (const note of result.notes) {
+         console.log(`${INFO_LOG_PREFIX} ${note}: ${filePath}`);
+      }
+      await this.fileWriter.writeFile(filePath, result.source);
    }
 }

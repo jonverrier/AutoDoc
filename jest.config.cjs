@@ -28,7 +28,8 @@ module.exports = {
             '**/DesignContextUtils.test.ts',
             '**/StripHeaderVisitor.test.ts',
             '**/SentinelHeaderStrategy.test.ts',
-            '**/JsDocHeaderExtract.test.ts'
+            '**/JsDocHeaderExtract.test.ts',
+            '**/JsDocHeaderStrategy.test.ts'
          ],
          transform: tsJestTransform,
          collectCoverageFrom: ['src/**/*.ts', '!src/**/*.d.ts'],
@@ -52,6 +53,7 @@ module.exports = {
             '**/StripHeaderVisitor.test.ts',
             '**/SentinelHeaderStrategy.test.ts',
             '**/JsDocHeaderExtract.test.ts',
+            '**/JsDocHeaderStrategy.test.ts',
             '**/DocumentationGenerator.integration.test.ts'
          ],
          transform: tsJestTransform,

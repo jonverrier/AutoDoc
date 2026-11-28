@@ -14,7 +14,7 @@ import {
    extractModuleHeaderDate,
    stripModuleHeaderBlocks
 } from './ModuleHeaderExtract';
-import { EHeaderStaleReason, IModuleHeaderStrategy } from './ModuleHeaderStrategy';
+import { EHeaderStaleReason, IHeaderApplyResult, IModuleHeaderStrategy } from './ModuleHeaderStrategy';
 import { moduleHeaderCommentPromptId } from './PromptIds';
 
 // Regex to find the first JSDoc block containing @module (from /** to */).
@@ -23,6 +23,9 @@ const MODULE_BLOCK_RE = /\/\*\*[\s\S]*?@module[\s\S]*?\*\//;
 // Regex for copyright: block comment (/* ... Copyright ... */) or single-line (// ... Copyright ...).
 const COPYRIGHT_BLOCK_RE = /\/\*(?:(?!\*\/)[\s\S])*?Copyright[\s\S]*?\*\//i;
 const COPYRIGHT_LINE_RE  = /\/\/[^\n]*Copyright[^\n]*/im;
+
+// Target word count for the generated sentinel comment.
+const SENTINEL_WORD_COUNT = 150;
 
 // Only search for delimiters in the preamble (avoids matching copyright/@module in later JSDoc).
 const PREAMBLE_LINE_LIMIT = 25;
@@ -81,6 +84,8 @@ export function findSentinelInsertionPoint(source: string): number {
 export class SentinelHeaderStrategy implements IModuleHeaderStrategy {
    readonly style = EHeaderStyle.kSentinel;
    readonly promptId = moduleHeaderCommentPromptId;
+   readonly outputSchema = null;
+   readonly targetWordCount = SENTINEL_WORD_COUNT;
 
    extractHeader(source: string): string {
       return extractModuleHeaderBlock(source);
@@ -105,12 +110,19 @@ export class SentinelHeaderStrategy implements IModuleHeaderStrategy {
       };
    }
 
-   applyHeader(source: string, llmOutput: string, jobStartedAt: Date): string {
+   applyHeader(source: string, llmOutput: unknown, jobStartedAt: Date, _filePath: string): IHeaderApplyResult {
+      if (typeof llmOutput !== 'string' || llmOutput.trim().length === 0) {
+         return { source: null, warnings: ['LLM returned no header text'], notes: [] };
+      }
       const stripped = stripModuleHeaderBlocks(source);
       const newHeader = buildModuleHeaderBlock(llmOutput, jobStartedAt);
       const insertPoint = findSentinelInsertionPoint(stripped);
       // Add blank line before block when inserting after prior content, to visually separate comments
       const separator = insertPoint > 0 ? '\n' : '';
-      return stripped.substring(0, insertPoint) + separator + newHeader + stripped.substring(insertPoint);
+      return {
+         source: stripped.substring(0, insertPoint) + separator + newHeader + stripped.substring(insertPoint),
+         warnings: [],
+         notes: []
+      };
    }
 }

@@ -31,6 +31,7 @@ src/
   SentinelHeaderStrategy.ts Default sentinel-style header strategy
   HeaderStrategyFactory.ts  Creates the strategy for an EHeaderStyle
   JsDocHeaderExtract.ts     JSDoc module header parse/hash/rebuild (comment-parser, word-wrap)
+  JsDocHeaderStrategy.ts    --header-style jsdoc: structured LLM output (ajv-validated)
   DocGenTypes.ts            Shared interfaces and enums
   PromptIds.ts              Prompt UUID constants
   Prompts.json                In-memory prompt templates (copied to dist/)
@@ -50,7 +51,7 @@ Execution order per directory (ascending priority):
 
 Before traversal, when `--rollup` is set, `detectSubdirectorySources()` sets `IDocGenOptions.hasSubdirectorySources`.
 
-The header style comes from `--header-style` (`IDocGenOptions.headerStyle`, default `sentinel`). `VisitorFactory` passes `HeaderStrategyFactory.create(options.headerStyle)` to every header-using visitor. CLI names are mapped in `HEADER_STYLE_CLI_NAMES`, which must cover every `EHeaderStyle`.
+The header style comes from `--header-style` (`IDocGenOptions.headerStyle`, default `sentinel`). `VisitorFactory` passes `HeaderStrategyFactory.create(options.headerStyle)` to every header-using visitor. CLI names are mapped in `HEADER_STYLE_CLI_NAMES`, which must cover every `EHeaderStyle`. Strategies with an `outputSchema` get `getConstrainedModelResponse`; unusable output leaves the file unchanged with a warning. Prompt templates in `Prompts.json` must not contain literal braces other than `{parameter}` placeholders.
 
 Output filenames come from `IDocGenOptions.componentOutputFile` and `contextOutputFile` (defaults in `DEFAULT_C4_OUTPUT_FILES`, validated by `validateC4OutputFilename()`).
 

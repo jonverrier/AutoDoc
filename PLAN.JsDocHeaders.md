@@ -1,6 +1,6 @@
 # Plan: JSDoc Module Header Strategy
 
-Status: **steps 0 (strip mode), 1 (strategy interface), 2 (`--header-style` flag) and 3 (JSDoc parsing and assembly) implemented; remaining steps proposed**. Implementation-ready plan for adding a second, JSDoc-native module header mode alongside the existing sentinel mode.
+Status: **steps 0 (strip mode), 1 (strategy interface), 2 (`--header-style` flag), 3 (JSDoc parsing and assembly) and 4 (prompt and strategy) implemented; remaining steps proposed**. Implementation-ready plan for adding a second, JSDoc-native module header mode alongside the existing sentinel mode.
 
 ---
 
@@ -92,7 +92,7 @@ New prompt `ModuleHeaderJsDoc` in `Prompts.json` (new UUID in `PromptIds.ts`).
 
 **Inputs:** full module source; existing description (marked human-owned or tool-owned); human tags (read-only context); legacy sentinel text if present (migration input); word-count target.
 
-**Output** — forced tool call via `IChatDriver.getModelResponseWithForcedTools()` (verify returned string is the tool-argument JSON):
+**Output** — *(as built)* JSON-schema structured output via `IChatDriver.getConstrainedModelResponse()` (returns parsed JSON, or the default `null` when parsing fails), validated with `ajv` against the same `JSDOC_OUTPUT_SCHEMA`:
 
 ```json
 {
@@ -144,7 +144,7 @@ export interface IModuleHeaderStrategy {
 }
 ```
 
-Whether to call `getModelResponse` or `getModelResponseWithForcedTools` is decided by the strategy (add `readonly usesStructuredOutput: boolean` plus `functions?: IFunction[]`) so the visitor stays generic.
+*(As built.)* The strategy declares `outputSchema` (null for plain text). When it is set, the visitor calls `getConstrainedModelResponse` with that schema and a `null` default. `applyHeader(source, llmOutput, jobStartedAt, filePath)` returns `{ source | null, warnings, notes }` rather than throwing on bad output.
 
 ### Changes to existing modules
 
@@ -206,7 +206,7 @@ auto-doc --dir ./src --files "*.ts" "*.tsx" --strip-headers --dry-run  # list fi
 1. **Interface + sentinel adapter.** *(Done. `EHeaderStyle` has only `kSentinel` for now; `kJsDoc` is added with its strategy. Visitor constructors take the strategy as an optional last argument that defaults to sentinel. The sentinel-only visitor helpers and their tests moved to `SentinelHeaderStrategy`.)* Add `ModuleHeaderStrategy.ts`, `SentinelHeaderStrategy.ts`, `HeaderStrategyFactory.ts`; refactor the three visitors and `VisitorFactory` to use the strategy. No behaviour change — existing tests must pass unmodified apart from constructor wiring.
 2. **CLI flag.** *(Done. Only `sentinel` is accepted for now; `jsdoc` is rejected as an unknown value until step 4 adds `EHeaderStyle.kJsDoc` and its CLI name. `--header-style` cannot be combined with `--strip-headers`.)* `--header-style`, `IDocGenOptions.headerStyle`, CLI tests (valid values, invalid value → `InvalidParameterError`, default).
 3. **JSDoc parsing/assembly** *(Done. Uses `comment-parser` to parse and `word-wrap` to wrap; human lines are copied from comment-parser's original lines and checked by re-parsing the output. The source hash ignores blank lines as well as line endings and trailing spaces. New blocks go at the top of the file, after any shebang, because TypeDoc treats the first doc comment as the module comment. Text after `@module <name>` counts as the description; folded `@remarks` become a separate paragraph. Generated lines never start with `@`: they are joined to the previous line, or escaped as `\@` at the start of a paragraph.)* (`JsDocHeaderExtract.ts`) with thorough unit tests — see test list below. No LLM involved.
-4. **Prompt + strategy** (`JsDocHeaderStrategy.ts`, new prompt, output validation).
+4. **Prompt + strategy** *(Done. `ModuleHeaderJsDoc` prompt, `JsDocHeaderStrategy`, ajv validation, `EHeaderStyle.kJsDoc` and the `jsdoc` CLI value. A file that still has a legacy sentinel block is stale in jsdoc mode, so it gets migrated. Dry-run logs now include the stale reason for both styles. Prompt templates must not contain literal braces, because prompt-repository treats `{…}` as placeholders.)* (`JsDocHeaderStrategy.ts`, new prompt, output validation).
 5. **Integration tests** through `DirectoryTreeTraverser` with mocked chat driver for `jsdoc` mode, including rollup.
 6. **E2E test** (real LLM) on a fixture with and without existing JSDoc.
 7. **Docs:** `DESIGN.md` (strategy layer, filesystem contract table, Layer 1 `crypto` exception), `AGENTS.md`, `README.md` usage, `MIGRATION.md` section, sample `tsdoc.json` / `eslint-plugin-jsdoc` config declaring `@provides` and `@autodoc`.
@@ -253,7 +253,7 @@ Step 1 is a safe, independently mergeable refactor.
 | LLM alters human prose | By construction it cannot: structured output + deterministic assembly + guard |
 | Custom tags trip linters | Document `tsdoc.json` / `eslint-plugin-jsdoc` `definedTags` snippet |
 | Regex mis-parses unusual JSDoc | Limit to the first `/** … */` in preamble; comprehensive fixtures; on parse ambiguity skip the file with a warning rather than guess |
-| Structured-output support varies by provider | Verify `getModelResponseWithForcedTools` for OpenAI (current default, `@jonverrier/prompt-repository` 0.4.2: `EModel.kLarge` → `gpt-6.1-sol`); fall back to JSON-in-text parsing with fence stripping |
+| Structured-output support varies by provider | Uses `getConstrainedModelResponse` (OpenAI Responses API `json_schema` format; `@jonverrier/prompt-repository` 0.4.2, `EModel.kLarge` → `gpt-6.1-sol`). Output is re-validated with ajv; invalid output leaves the file unchanged with a warning |
 | Prompt improvements never reach unchanged files | Add a `--force-headers` flag later if needed |
 
 ## Estimate

@@ -190,7 +190,12 @@ describe('generate-docs-cli.parseArgs', () => {
       expect(options.headerStyle).toBe(EHeaderStyle.kSentinel);
    });
 
-   it.each([['jsdoc'], ['Sentinel'], ['']])('rejects unknown --header-style value %p', (value: string) => {
+   it('parses --header-style jsdoc', () => {
+      const options = parseArgs(['--dir', './src', '--files', '*.ts', '--one-week', '--header-style', 'jsdoc']);
+      expect(options.headerStyle).toBe(EHeaderStyle.kJsDoc);
+   });
+
+   it.each([['JSDoc'], ['Sentinel'], ['tsdoc'], ['']])('rejects unknown --header-style value %p', (value: string) => {
       expect(() => parseArgs(['--dir', './src', '--files', '*.ts', '--one-week', '--header-style', value]))
          .toThrow(InvalidParameterError);
    });

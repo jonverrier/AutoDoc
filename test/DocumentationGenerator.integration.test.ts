@@ -24,9 +24,11 @@ import {
    IFileFilter,
    IDocGenOptions,
    ETimeWindow,
-   EC4DiagramType
+   EC4DiagramType,
+   EHeaderStyle
 } from '../src/DocGenTypes';
 import { makeTestDocGenOptions } from './testDocGenOptions';
+import { HeaderStrategyFactory } from '../src/HeaderStrategyFactory';
 
 import typedPrompts from '../src/Prompts.json';
 
@@ -342,6 +344,86 @@ describe('DocumentationGenerator integration', () => {
 
          // Total writes: 3 source files + 1 README
          expect((writer.writeFile as sinon.SinonStub).callCount).toBe(4);
+      });
+   });
+
+   // -------------------------------------------------------------------------
+   describe('Full pipeline with --header-style jsdoc', () => {
+      const JSDOC_OUTPUT = {
+         description: null,
+         remarks: 'Generated remarks for the module.',
+         requires: [],
+         provides: [{ symbol: 'Example', what: 'example export' }]
+      };
+
+      /** In-memory file store shared by reader and writer, seeded with SYNTHETIC_FILES. */
+      function makeMemoryFs(): { reader: IFileReader; writer: IFileWriter; files: Record<string, string> } {
+         const files: Record<string, string> = { ...SYNTHETIC_FILES };
+         return {
+            files,
+            reader: {
+               readFile: async (filePath: string) => {
+                  if (filePath in files) return files[filePath];
+                  const err: NodeJS.ErrnoException = new Error(`ENOENT: ${filePath}`);
+                  err.code = 'ENOENT';
+                  throw err;
+               }
+            },
+            writer: { writeFile: async (filePath: string, content: string) => { files[filePath] = content; } }
+         };
+      }
+
+      function makeDriver(): IChatDriver {
+         return {
+            getModelResponse:            sinon.stub().resolves(FAKE_DIAGRAM),
+            getConstrainedModelResponse: sinon.stub().resolves(JSDOC_OUTPUT)
+         } as unknown as IChatDriver;
+      }
+
+      it('writes JSDoc headers, feeds them to the C4 prompt, and is fresh on a second run', async () => {
+         const promptRepo = new PromptInMemoryRepository(typedPrompts as IPrompt[]);
+         const strategy   = HeaderStrategyFactory.create(EHeaderStyle.kJsDoc);
+         const memory     = makeMemoryFs();
+         const options    = makeOptions({ headerStyle: EHeaderStyle.kJsDoc });
+
+         const run = async (driver: IChatDriver) => {
+            const visitors = [
+               new ModuleHeaderVisitor(memory.reader, memory.writer, driver, promptRepo, strategy),
+               new C4DiagramVisitor(memory.reader, memory.writer, driver, promptRepo, [EC4DiagramType.kComponent], strategy)
+            ];
+            await new DirectoryTreeTraverser(visitors, makeDirectoryReader(), tsFilter).traverse(options);
+         };
+
+         const first = makeDriver();
+         await run(first);
+
+         expect((first.getConstrainedModelResponse as sinon.SinonStub).callCount).toBe(SYNTHETIC_FILE_NAMES.length);
+         for (const name of SYNTHETIC_FILE_NAMES) {
+            const written = memory.files[nodePath.join(FAKE_ROOT, name)];
+            expect(written.startsWith(`/**${'\n'} * @module ${name.replace(/\.tsx?$/, '')}`)).toBe(true);
+            expect(written).toContain('// Copyright (c) 2025, 2026 Jon Verrier');
+            expect(written).not.toContain('StrongAI');
+         }
+
+         // The real JSDoc prompt expanded without errors and the C4 prompt saw the JSDoc headers.
+         const c4UserPrompt = (first.getModelResponse as sinon.SinonStub).firstCall.args[1] as string;
+         expect(c4UserPrompt).toContain('@provides Example - example export');
+
+         const second = makeDriver();
+         await run(second);
+         expect((second.getConstrainedModelResponse as sinon.SinonStub).callCount).toBe(0);
+      });
+
+      it('expands the real JSDoc prompt with all parameters', () => {
+         const promptRepo = new PromptInMemoryRepository(typedPrompts as IPrompt[]);
+         const strategy   = HeaderStrategyFactory.create(EHeaderStyle.kJsDoc);
+         const prompt     = promptRepo.getPrompt(strategy.promptId)!;
+         const expanded   = promptRepo.expandUserPrompt(prompt, strategy.buildPromptParameters(SERVICE_SOURCE, 150));
+
+         expect(expanded).toContain('export class WorkoutService');
+         expect(expanded).toContain('(none)');
+         expect(expanded).toContain('150');
+         expect(expanded).not.toMatch(/\{(moduleSource|legacySummary|descriptionInstruction|wordCount)\}/);
       });
    });
 });

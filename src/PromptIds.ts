@@ -30,3 +30,6 @@ export const c4ComponentRollupPromptId   = 'd4a7b0c3-5e6f-7a8b-9c0d-1e2f3a4b5c6d
 
 /** Prompt for rolling up subdirectory C4 Context README files into a root summary. */
 export const c4ContextRollupPromptId     = 'e5b8c1d4-6f7a-8b9c-0d1e-2f3a4b5c6d7e';
+
+/** Prompt for generating structured content for a JSDoc module header. */
+export const moduleHeaderJsDocPromptId   = '9ddc824f-7091-449d-924f-7dd8633e8cd0';

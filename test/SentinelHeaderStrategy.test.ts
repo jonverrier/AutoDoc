@@ -11,6 +11,7 @@ import { EHeaderStyle, ETimeWindow, IDocGenOptions } from '../src/DocGenTypes';
 import { EHeaderStaleReason } from '../src/ModuleHeaderStrategy';
 import { SentinelHeaderStrategy, findSentinelInsertionPoint } from '../src/SentinelHeaderStrategy';
 import { HeaderStrategyFactory } from '../src/HeaderStrategyFactory';
+import { JsDocHeaderStrategy } from '../src/JsDocHeaderStrategy';
 import { moduleHeaderCommentPromptId } from '../src/PromptIds';
 import { SENTINEL_CLOSE } from '../src/ModuleHeaderExtract';
 import { makeTestDocGenOptions } from './testDocGenOptions';
@@ -101,7 +102,9 @@ describe('SentinelHeaderStrategy', () => {
       const jobStartedAt = new Date(2025, 0, 15);
 
       it('inserts a dated sentinel block after the copyright line', () => {
-         const updated = strategy.applyHeader(SAMPLE_SOURCE, 'Line one\nLine two', jobStartedAt);
+         const result = strategy.applyHeader(SAMPLE_SOURCE, 'Line one\nLine two', jobStartedAt, '/root/Example.ts');
+         expect(result.warnings).toEqual([]);
+         const updated = result.source;
          expect(updated).toBe([
             '// Copyright (c) 2025, 2026 Jon Verrier',
             '',
@@ -117,12 +120,23 @@ describe('SentinelHeaderStrategy', () => {
       });
 
       it('replaces an existing block rather than adding a second one', () => {
-         const updated = strategy.applyHeader(makeSentinelSource('20240101'), 'New summary.', jobStartedAt);
+         const updated = strategy.applyHeader(makeSentinelSource('20240101'), 'New summary.', jobStartedAt, '/root/Example.ts').source!;
          expect(updated).not.toContain('Old summary.');
          expect(updated).toContain('// New summary.');
          expect(updated.match(/===Start StrongAI Generated Comment/g)).toHaveLength(1);
          expect(strategy.extractHeaderDate(updated)).toEqual(jobStartedAt);
       });
+   });
+
+   it('takes plain text output (no schema) with a 150-word target', () => {
+      expect(strategy.outputSchema).toBeNull();
+      expect(strategy.targetWordCount).toBe(150);
+   });
+
+   it.each([[''], ['   '], [null], [{ description: 'json' }]])('reports unusable LLM output %p without changing the file', (output: unknown) => {
+      const result = strategy.applyHeader(SAMPLE_SOURCE, output, new Date(2025, 0, 15), '/root/Example.ts');
+      expect(result.source).toBeNull();
+      expect(result.warnings).toHaveLength(1);
    });
 
    describe('findSentinelInsertionPoint', () => {
@@ -145,6 +159,10 @@ describe('SentinelHeaderStrategy', () => {
 describe('HeaderStrategyFactory', () => {
    it('creates a SentinelHeaderStrategy for kSentinel', () => {
       expect(HeaderStrategyFactory.create(EHeaderStyle.kSentinel)).toBeInstanceOf(SentinelHeaderStrategy);
+   });
+
+   it('creates a JsDocHeaderStrategy for kJsDoc', () => {
+      expect(HeaderStrategyFactory.create(EHeaderStyle.kJsDoc)).toBeInstanceOf(JsDocHeaderStrategy);
    });
 
    it('rejects an unknown style', () => {
