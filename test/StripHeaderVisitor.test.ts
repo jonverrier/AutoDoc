@@ -201,6 +201,19 @@ describe('StripHeaderVisitor', () => {
       expect(visitor.scannedCount).toBe(1);
    });
 
+   it('does not count a file as stripped when its write fails', async () => {
+      const source = [...sentinelLines(), '', 'export {};', ''].join('\n');
+      const writer = makeFileWriter();
+      writer.writeFile.rejects(new Error('disk full'));
+      const visitor = new StripHeaderVisitor(makeFileReader(source), writer);
+
+      await expect(visitor.visit('/root', [FILE_PATH], makeTestDocGenOptions({ stripHeaders: true })))
+         .rejects.toThrow('disk full');
+
+      expect(visitor.strippedCount).toBe(0);
+      expect(visitor.scannedCount).toBe(1);
+   });
+
    it('does not write files without a block', async () => {
       const writer = makeFileWriter();
       const visitor = new StripHeaderVisitor(makeFileReader('export {};\n'), writer);

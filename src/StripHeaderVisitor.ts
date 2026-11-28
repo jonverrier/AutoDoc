@@ -83,13 +83,14 @@ export class StripHeaderVisitor implements IDirectoryVisitor {
          return;
       }
 
-      this.filesStripped++;
-
       if (options.dryRun) {
          console.log(`${DRY_RUN_LOG_PREFIX} would strip module header: ${filePath}`);
+         this.filesStripped++;
          return;
       }
 
+      // Count only after the write succeeds, so a failed write is not reported as stripped.
       await this.fileWriter.writeFile(filePath, result.source);
+      this.filesStripped++;
    }
 }
