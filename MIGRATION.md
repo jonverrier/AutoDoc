@@ -38,13 +38,111 @@ When using `--rollup`, AutoDoc includes human-authored design intent as read-onl
 - Auto-detects `Design.md` or `DESIGN.md` at the scan root or its parent directory.
 - Override with `--design-file <path>`.
 - Design files are never modified.
-- Rollup regenerates when the design file is newer than the existing root rollup.
+- Rollup regenerates when the design file content changes (see [Rollup freshness](#rollup-freshness) below).
 
 Example:
 
 ```bash
 auto-doc --dir ./src --files "*.ts" --one-month --c4component --rollup --design-file DESIGN.md
 ```
+
+## New in the next release
+
+### JSDoc module headers (`--header-style jsdoc`)
+
+By default AutoDoc still writes its summary between `// ===Start StrongAI Generated Comment (YYYYMMDD)===` and `// ===End StrongAI Generated Comment===` markers (`--header-style sentinel`). With `--header-style jsdoc` it instead keeps **one standard JSDoc `@module` block** per `.ts`/`.tsx` file and adds tool-owned tags to it:
+
+```ts
+/**
+ * @module ScheduleCalculator
+ * Works out which days of a training block are rest days.   ← description
+ *
+ * @see WorkoutService                                         ← your tags, kept as written
+ *
+ * @remarks Rest days are spread evenly through each week.     ← tool-owned
+ * @requires ./WorkoutService - workout data and scheduling
+ * @provides planDays, assignWorkouts - build and fill a training plan
+ * @autodoc 2026-11-28 src=1a2b3c4d
+ */
+```
+
+**Who owns what**
+
+| Part | Owner | Behaviour |
+|------|-------|-----------|
+| `@module <name>` | You | Created from the file name if missing; never renamed |
+| Description (text after `@module <name>`, or before the first tag) | You, once you write or edit it | AutoDoc writes one only when there is none, and refreshes only text it wrote itself (tracked by the `desc=` hash). Edit it and it becomes yours |
+| Other tags (`@see`, `@example`, `@deprecated`, …) | You | Copied through unchanged and in order |
+| `@remarks`, `@requires`, `@provides`, `@autodoc` | AutoDoc | Rebuilt on every refresh — put permanent notes in the description, not in `@remarks` |
+
+The LLM returns structured JSON (validated against a schema); AutoDoc assembles the comment itself and re-checks that your text is unchanged before writing. `@remarks` is kept short and only covers what is not obvious from the code; it is omitted when there is nothing to add. If a file already has a hand-written `@remarks` the first time AutoDoc adopts it, that text is moved into the description so it stays yours.
+
+**Freshness.** A JSDoc header is refreshed only when the file's code changes (the `src=` hash in `@autodoc`), never because of age. Blank lines, trailing spaces, line endings and the header itself are ignored. The time-window flag is still required and still applies to generated C4 markdown.
+
+**Switching an existing project.** Old sentinel blocks are migrated automatically: the next run treats any file that still has one as stale, gives the old summary to the LLM as background, and replaces it with a JSDoc block.
+
+```bash
+# See what would change
+auto-doc --dir ./src --files "*.ts" "*.tsx" --one-month --header-style jsdoc --dry-run
+
+# Convert
+auto-doc --dir ./src --files "*.ts" "*.tsx" --one-month --header-style jsdoc --c4component --c4context --rollup
+```
+
+Use the same `--header-style` on every run: the C4 and rollup stages read headers in the chosen style.
+
+**Linters and doc tools.** `@requires` and `@module` are standard JSDoc tags; `@provides` and `@autodoc` are AutoDoc's own, and `@remarks` comes from TSDoc. Declare them so tools do not warn.
+
+`eslint-plugin-jsdoc` (`check-tag-names` rule):
+
+```js
+// eslint.config.js
+rules: {
+   'jsdoc/check-tag-names': ['warn', { definedTags: ['remarks', 'provides', 'autodoc'] }]
+}
+```
+
+TSDoc (`tsdoc.json` next to `tsconfig.json`; also read by tools that use TSDoc, such as API Extractor and TypeDoc):
+
+```json
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/tsdoc/v0/tsdoc.schema.json",
+  "tagDefinitions": [
+    { "tagName": "@module", "syntaxKind": "block" },
+    { "tagName": "@requires", "syntaxKind": "block", "allowMultiple": true },
+    { "tagName": "@provides", "syntaxKind": "block", "allowMultiple": true },
+    { "tagName": "@autodoc", "syntaxKind": "block" }
+  ]
+}
+```
+
+### Removing generated headers (`--strip-headers`)
+
+Removes every sentinel header block and restores the surrounding blank lines, without any LLM call or `OPENAI_API_KEY`. Hand-written comments are never touched; a file with an opening marker but no closing marker is left as it is, with a warning.
+
+```bash
+auto-doc --dir ./src --files "*.ts" "*.tsx" --strip-headers --dry-run   # list files
+auto-doc --dir ./src --files "*.ts" "*.tsx" --strip-headers             # rewrite them
+```
+
+`--strip-headers` cannot be combined with diagram, rollup, `--skip-headers` or `--header-style` flags, and does not need a time-window flag.
+
+### Rollup freshness
+
+Root rollup READMEs now carry a second comment under the datestamp:
+
+```markdown
+<!-- Generated by StrongAIAutoDoc 20261128 -->
+
+<!-- StrongAIAutoDoc rollup inputs 1a2b3c4d -->
+```
+
+The hash covers everything the rollup summarises: the subdirectory READMEs, the root module headers and the design doc. The rollup is regenerated only when it is missing, older than the time window, or its inputs have changed. Previously it was regenerated on every run on the same day as its inputs. Existing rollups without the new line are regenerated once.
+
+### Other changes
+
+- `--dry-run` now says why each header would be updated, e.g. `would update module header (missing)`, `(expired)` or `(changed)`.
+- Uses `@jonverrier/prompt-repository` 0.4.x; `EModel.kLarge` on OpenAI is `gpt-6.1-sol`.
 
 ## Release sequence
 

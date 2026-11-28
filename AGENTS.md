@@ -6,7 +6,7 @@ Instructions for AI assistants working on the `@jonverrier/auto-doc` package (fo
 
 AutoDoc is a publishable Node.js CLI that generates C4 architecture documentation for TypeScript codebases. It walks a directory tree, refreshes LLM-generated module header comments in source files, writes per-directory C4 Component/Context markdown, and optionally rolls up nested trees into package-level summaries at the scan root using human design intent when available.
 
-**Generated output only** — never modify the project `README.md`.
+**Generated output only** — the tool must never write to a scanned project's `README.md` (generated docs use dedicated filenames). This repository's own `README.md` is the user guide: update its CLI reference when flags or behaviour change.
 
 Default generated filenames (Strong AI convention, overridable via CLI):
 
@@ -51,7 +51,7 @@ Execution order per directory (ascending priority):
 
 Before traversal, when `--rollup` is set, `detectSubdirectorySources()` sets `IDocGenOptions.hasSubdirectorySources`.
 
-The header style comes from `--header-style` (`IDocGenOptions.headerStyle`, default `sentinel`). `VisitorFactory` passes `HeaderStrategyFactory.create(options.headerStyle)` to every header-using visitor. CLI names are mapped in `HEADER_STYLE_CLI_NAMES`, which must cover every `EHeaderStyle`. Strategies with an `outputSchema` get `getConstrainedModelResponse`; unusable output leaves the file unchanged with a warning. Prompt templates in `Prompts.json` must not contain literal braces other than `{parameter}` placeholders.
+The header style comes from `--header-style` (`IDocGenOptions.headerStyle`, default `sentinel`). `VisitorFactory` passes `HeaderStrategyFactory.create(options.headerStyle)` to every header-using visitor. CLI names are mapped in `HEADER_STYLE_CLI_NAMES`, which must cover every `EHeaderStyle`. Strategies with an `outputSchema` get `getConstrainedModelResponse`; unusable output leaves the file unchanged with a warning. Prompt templates in `Prompts.json` must not contain literal braces other than `{parameter}` placeholders. User-facing documentation for header styles, `--strip-headers` and rollup freshness is in `MIGRATION.md`; keep it in step with behaviour changes.
 
 Output filenames come from `IDocGenOptions.componentOutputFile` and `contextOutputFile` (defaults in `DEFAULT_C4_OUTPUT_FILES`, validated by `validateC4OutputFilename()`).
 

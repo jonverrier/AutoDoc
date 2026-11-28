@@ -79,7 +79,7 @@ function printUsage(): void {
    console.log('Cleanup mode:');
    console.log('  --strip-headers      Remove StrongAI generated header blocks from source files.');
    console.log('                       No LLM calls and no OPENAI_API_KEY needed. Combine with --dry-run');
-   console.log('                       to list files only. Cannot be used with diagram, rollup or');
+   console.log('                       to list files only. Cannot be combined with diagram, rollup,');
    console.log('                       --skip-headers or --header-style flags; time-window flags are ignored.');
    console.log('');
    console.log('Header style (optional):');

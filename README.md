@@ -26,10 +26,10 @@ C4 is built for “just enough” documentation: enough to onboard people and na
 ## What does AutoDoc do?
 
 - **Traverses** your project (by default skips `node_modules`, `dist`, `.git`).
-- **Module headers** – For each `.ts`/`.tsx` file it can add or refresh a short LLM-generated comment at the top (with a date so you only regenerate when stale).
+- **Module headers** – For each `.ts`/`.tsx` file it adds or refreshes an LLM-generated module summary, in one of two styles (see [Module header styles](#module-header-styles)): a marked comment block (default), or a standard JSDoc `@module` block that keeps your own text and adds `@remarks`, `@requires` and `@provides`.
 - **C4 diagrams** – For each directory it can write generated markdown files (default names below).
 - **Rollup (`--rollup`)** – For nested source trees, synthesizes package-level summaries at the scan root from subdirectory docs, root-level module headers, and optional human-authored design intent (`Design.md` / `DESIGN.md`). Skipped for flat trees. Never modifies your project `README.md` or design files.
-- **Time windows** – You choose how old a file can be before it’s refreshed (one week, two weeks, or one month).
+- **Time windows** – You choose how old generated content can be before it’s refreshed (one week, two weeks, or one month). JSDoc headers refresh only when the code changes.
 
 ### Default output filenames
 
@@ -108,6 +108,18 @@ npx auto-doc --dir ./src --files "*.ts" --one-month --c4component \
   --context-file ARCHITECTURE.Context.md
 ```
 
+Write standard JSDoc module headers instead of marked comment blocks (see [Module header styles](#module-header-styles)):
+
+```bash
+npx auto-doc --dir ./src --files "*.ts" "*.tsx" --one-month --header-style jsdoc --c4component --c4context
+```
+
+Preview any run without calling the LLM or writing files:
+
+```bash
+npx auto-doc --dir ./src --files "*.ts" "*.tsx" --one-month --c4component --dry-run
+```
+
 Or via npm script (pass extra flags after `--`):
 
 ```bash
@@ -124,7 +136,7 @@ npm run generate-docs -- --one-week --c4component
 |------|-------------|
 | `--dir <path>` | Root directory to scan (e.g. `./src`) |
 | `--files <spec...>` | One or more globs (e.g. `"*.ts"` `"*.tsx"`) |
-| **Exactly one** time window | `--one-week`, `--two-weeks`, or `--one-month` |
+| **Exactly one** time window | `--one-week`, `--two-weeks`, or `--one-month` (not needed with `--strip-headers`) |
 
 **Optional**
 
@@ -136,9 +148,28 @@ npm run generate-docs -- --one-week --c4component
 | `--design-file <path>` | Human-authored design intent for rollup (default: auto-detect `Design.md`/`DESIGN.md`) |
 | `--component-file <name>` | Basename for Component output (default: `README.StrongAI.Component.md`) |
 | `--context-file <name>` | Basename for Context output (default: `README.StrongAI.Context.md`) |
+| `--header-style <style>` | Module header style: `sentinel` (default) or `jsdoc`. See [Module header styles](#module-header-styles) |
+| `--dry-run` | Log what would change, and why; no LLM calls or file writes |
+| `--skip-headers`, `--diagrams-only` | Leave module headers alone and only generate diagrams (requires a diagram flag) |
+| `--strip-headers` | Remove generated marked comment blocks from source files; no LLM or `OPENAI_API_KEY` needed. Cannot be combined with diagram, rollup, `--skip-headers` or `--header-style` |
 | `--help`, `-h` | Print usage |
 
 Output filename rules: basename only (no paths), must end with `.md`, must not be `README.md`.
+
+---
+
+## Module header styles
+
+| | `--header-style sentinel` (default) | `--header-style jsdoc` |
+|---|---|---|
+| Format | `//` lines between `// ===Start StrongAI Generated Comment (YYYYMMDD)===` and `// ===End StrongAI Generated Comment===` | One standard `/** @module … */` block |
+| Your existing comments | Left as they are; the generated block is added alongside | Your description and tags (`@see`, `@example`, …) are kept exactly; AutoDoc adds `@remarks`, `@requires`, `@provides` and an `@autodoc` stamp |
+| Refreshed when | Older than the time window | The file’s code changes |
+| Tooling | Ignored by editors and doc tools | Shown by editors, TypeDoc and other JSDoc/TSDoc tools |
+
+Switching to `jsdoc` converts existing marked blocks automatically on the next run. To remove generated blocks without replacing them, use `--strip-headers` (add `--dry-run` to list the files first).
+
+See [MIGRATION.md](MIGRATION.md) for who owns which part of a JSDoc header, how to switch an existing project, and lint/TSDoc configuration for the `@provides` and `@autodoc` tags.
 
 ---
 
@@ -157,7 +188,7 @@ When rollup runs:
 2. Root-level `.ts` files still receive module header comments only.
 3. `RollupC4Visitor.finalize()` writes root summaries from subdirectory READMEs, root-level module headers (labelled `(root)` in the prompt), and optional design intent.
 4. Only **generated** markdown files are overwritten — never `README.md` or human-authored design documents.
-5. Rollup uses its own staleness rules (child README, root header, or design file change ≥ existing root rollup date).
+5. Rollup is regenerated only when it is missing, older than the time window, or its inputs have changed. Root rollups carry a `<!-- StrongAIAutoDoc rollup inputs … -->` line with a hash of the subdirectory READMEs, root module headers and design doc.
 
 ---
 
@@ -165,11 +196,11 @@ When rollup runs:
 
 Visitor pipeline (ascending priority):
 
-1. **ModuleHeaderVisitor** (`kFirst`) – Refreshes stale module header comments in source files.
+1. **ModuleHeaderVisitor** (`kFirst`) – Refreshes stale module headers in source files, in the style chosen by `--header-style`.
 2. **C4DiagramVisitor** (`kSecond`) – Writes per-directory diagram markdown from module headers. Skips scan root when `--rollup` and nested sources are detected.
 3. **RollupC4Visitor** (`kThird`, when `--rollup`) – Accumulates subdirectory READMEs during traversal; writes root summaries in `finalize()`.
 
-Headers are always up to date before diagram generation. Rollup runs after the full tree walk.
+Headers are always up to date before diagram generation. Rollup runs after the full tree walk. With `--strip-headers`, a single **StripHeaderVisitor** runs instead and no LLM is used. See [DESIGN.md](DESIGN.md) for the full design.
 
 Generated docs for this repo:
 
