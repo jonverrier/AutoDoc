@@ -1,6 +1,6 @@
 # Plan: JSDoc Module Header Strategy
 
-Status: **steps 0 (strip mode), 1 (strategy interface), 2 (`--header-style` flag), 3 (JSDoc parsing and assembly) and 4 (prompt and strategy) implemented; remaining steps proposed**. Implementation-ready plan for adding a second, JSDoc-native module header mode alongside the existing sentinel mode.
+Status: **steps 0 (strip mode), 1 (strategy interface), 2 (`--header-style` flag), 3 (JSDoc parsing and assembly), 4 (prompt and strategy) and 5 (integration tests) implemented; remaining steps proposed**. Implementation-ready plan for adding a second, JSDoc-native module header mode alongside the existing sentinel mode.
 
 ---
 
@@ -207,7 +207,7 @@ auto-doc --dir ./src --files "*.ts" "*.tsx" --strip-headers --dry-run  # list fi
 2. **CLI flag.** *(Done. Only `sentinel` is accepted for now; `jsdoc` is rejected as an unknown value until step 4 adds `EHeaderStyle.kJsDoc` and its CLI name. `--header-style` cannot be combined with `--strip-headers`.)* `--header-style`, `IDocGenOptions.headerStyle`, CLI tests (valid values, invalid value → `InvalidParameterError`, default).
 3. **JSDoc parsing/assembly** *(Done. Uses `comment-parser` to parse and `word-wrap` to wrap; human lines are copied from comment-parser's original lines and checked by re-parsing the output. The source hash ignores blank lines as well as line endings and trailing spaces. New blocks go at the top of the file, after any shebang, because TypeDoc treats the first doc comment as the module comment. Text after `@module <name>` counts as the description; folded `@remarks` become a separate paragraph. Generated lines never start with `@`: they are joined to the previous line, or escaped as `\@` at the start of a paragraph.)* (`JsDocHeaderExtract.ts`) with thorough unit tests — see test list below. No LLM involved.
 4. **Prompt + strategy** *(Done. `ModuleHeaderJsDoc` prompt, `JsDocHeaderStrategy`, ajv validation, `EHeaderStyle.kJsDoc` and the `jsdoc` CLI value. A file that still has a legacy sentinel block is stale in jsdoc mode, so it gets migrated. Dry-run logs now include the stale reason for both styles. Prompt templates must not contain literal braces, because prompt-repository treats `{…}` as placeholders.)* (`JsDocHeaderStrategy.ts`, new prompt, output validation).
-5. **Integration tests** through `DirectoryTreeTraverser` with mocked chat driver for `jsdoc` mode, including rollup.
+5. **Integration tests** *(Done. A nested tree with `--rollup` and a `DESIGN.md`: JSDoc headers in every file, per-directory C4 in subdirectories only, a root rollup whose prompt includes the root file's JSDoc header and the design doc, migration of a legacy sentinel file with its text passed to the LLM, no header or per-directory C4 calls on a second run, only the edited file refreshed after a code change, and a dry run that changes nothing. One existing behaviour was found; see Known issues.)* through `DirectoryTreeTraverser` with mocked chat driver for `jsdoc` mode, including rollup.
 6. **E2E test** (real LLM) on a fixture with and without existing JSDoc.
 7. **Docs:** `DESIGN.md` (strategy layer, filesystem contract table, Layer 1 `crypto` exception), `AGENTS.md`, `README.md` usage, `MIGRATION.md` section, sample `tsdoc.json` / `eslint-plugin-jsdoc` config declaring `@provides` and `@autodoc`.
 
@@ -245,6 +245,10 @@ Step 1 is a safe, independently mergeable refactor.
 - `--dry-run` writes nothing and logs every file it would change.
 - The factory builds no chat driver in strip mode (passes with `OPENAI_API_KEY` unset).
 - The CLI rejects each incompatible flag; `--strip-headers` alone, with no time window, is valid.
+
+## Known issues
+
+- **Root rollup regenerates more often than needed (both header styles).** `isRollupOutputStale()` treats the rollup as stale when any child README or root header date is on or after the rollup's own date. Datestamps are whole days and children are written in the same run as the rollup, so every rerun on that day, and the first run on a later day, regenerates the rollup (one extra LLM call per diagram type) before it settles. Possible fixes: finer-grained datestamps (a change to the README datestamp contract), or comparing a hash of the rollup inputs instead of dates.
 
 ## Risks and mitigations
 

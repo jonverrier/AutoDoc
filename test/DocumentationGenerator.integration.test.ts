@@ -16,6 +16,7 @@ import type { IPrompt, IChatDriver } from '@jonverrier/prompt-repository';
 
 import { ModuleHeaderVisitor } from '../src/ModuleHeaderVisitor';
 import { C4DiagramVisitor } from '../src/C4DiagramVisitor';
+import { RollupC4Visitor } from '../src/RollupC4Visitor';
 import { DirectoryTreeTraverser } from '../src/DirectoryTreeTraverser';
 import {
    IFileReader,
@@ -424,6 +425,212 @@ describe('DocumentationGenerator integration', () => {
          expect(expanded).toContain('(none)');
          expect(expanded).toContain('150');
          expect(expanded).not.toMatch(/\{(moduleSource|legacySummary|descriptionInstruction|wordCount)\}/);
+      });
+   });
+
+   // -------------------------------------------------------------------------
+   describe('Nested tree with --header-style jsdoc and --rollup', () => {
+      const TREE_ROOT    = nodePath.resolve('faketree');
+      const SERVICES_DIR = nodePath.join(TREE_ROOT, 'services');
+      const DATA_DIR     = nodePath.join(TREE_ROOT, 'data');
+
+      const ROOT_INDEX   = nodePath.join(TREE_ROOT, 'index.ts');
+      const SERVICE_FILE = nodePath.join(SERVICES_DIR, 'WorkoutService.ts');
+      const REPO_FILE    = nodePath.join(DATA_DIR, 'ExerciseRepository.ts');
+      const DESIGN_FILE  = nodePath.join(TREE_ROOT, 'DESIGN.md');
+
+      const LEGACY_SUMMARY = 'Old generated summary of the workout service.';
+      const LEGACY_SERVICE_SOURCE = [
+         '// Copyright (c) 2025, 2026 Jon Verrier',
+         '',
+         '// ===Start StrongAI Generated Comment (20250110)===',
+         `// ${LEGACY_SUMMARY}`,
+         '// ===End StrongAI Generated Comment===',
+         '',
+         SERVICE_SOURCE.replace('// Copyright (c) 2025, 2026 Jon Verrier\n', '')
+      ].join('\n');
+
+      const ROOT_SOURCE = [
+         '/**',
+         ' * @module index',
+         ' * Package entry point, written by a human.',
+         ' */',
+         "export * from './services/WorkoutService';",
+         ''
+      ].join('\n');
+
+      const JSDOC_OUTPUT = {
+         description: 'Generated description.',
+         remarks: '',
+         requires: [],
+         provides: [{ symbol: 'Thing', what: 'a provided symbol' }]
+      };
+
+      const COMPONENT_README = 'README.StrongAI.Component.md';
+
+      interface ITree {
+         reader: IFileReader;
+         writer: IFileWriter;
+         files: Record<string, string>;
+         dirs: IDirectoryReader;
+      }
+
+      function makeTree(): ITree {
+         const files: Record<string, string> = {
+            [ROOT_INDEX]:   ROOT_SOURCE,
+            [SERVICE_FILE]: LEGACY_SERVICE_SOURCE,
+            [REPO_FILE]:    REPO_SOURCE,
+            [DESIGN_FILE]:  '# Design\nServices sit above data access.'
+         };
+         const listing: Record<string, string[]> = {
+            [TREE_ROOT]:    ['index.ts', 'services', 'data', 'DESIGN.md'],
+            [SERVICES_DIR]: ['WorkoutService.ts'],
+            [DATA_DIR]:     ['ExerciseRepository.ts']
+         };
+         return {
+            files,
+            reader: {
+               readFile: async (filePath: string) => {
+                  if (filePath in files) return files[filePath];
+                  const err: NodeJS.ErrnoException = new Error(`ENOENT: ${filePath}`);
+                  err.code = 'ENOENT';
+                  throw err;
+               }
+            },
+            writer: { writeFile: async (filePath: string, content: string) => { files[filePath] = content; } },
+            dirs: {
+               listDirectory: async (dirPath: string) => listing[dirPath] ?? [],
+               isDirectory: async (itemPath: string) => itemPath in listing
+            }
+         };
+      }
+
+      function makeDriver(): IChatDriver {
+         return {
+            getModelResponse:            sinon.stub().resolves(FAKE_DIAGRAM),
+            getConstrainedModelResponse: sinon.stub().resolves(JSDOC_OUTPUT)
+         } as unknown as IChatDriver;
+      }
+
+      function treeOptions(overrides?: Partial<IDocGenOptions>): IDocGenOptions {
+         return makeTestDocGenOptions({
+            rootDir: TREE_ROOT,
+            fileSpecs: ['*.ts', '*.tsx'],
+            timeWindow: ETimeWindow.kOneWeek,
+            c4DiagramTypes: [EC4DiagramType.kComponent],
+            rollup: true,
+            hasSubdirectorySources: true,
+            headerStyle: EHeaderStyle.kJsDoc,
+            ...overrides
+         });
+      }
+
+      async function runPipeline(tree: ITree, driver: IChatDriver, options: IDocGenOptions): Promise<void> {
+         const promptRepo = new PromptInMemoryRepository(typedPrompts as IPrompt[]);
+         const strategy   = HeaderStrategyFactory.create(EHeaderStyle.kJsDoc);
+         const visitors = [
+            new ModuleHeaderVisitor(tree.reader, tree.writer, driver, promptRepo, strategy),
+            new C4DiagramVisitor(tree.reader, tree.writer, driver, promptRepo, [EC4DiagramType.kComponent], strategy),
+            new RollupC4Visitor(tree.reader, tree.writer, driver, promptRepo, [EC4DiagramType.kComponent], ['*.ts', '*.tsx'], strategy)
+         ];
+         await new DirectoryTreeTraverser(visitors, tree.dirs, tsFilter).traverse(options);
+      }
+
+      /** User prompts sent through getModelResponse whose text contains the marker. */
+      function promptsContaining(driver: IChatDriver, marker: string): string[] {
+         return (driver.getModelResponse as sinon.SinonStub).getCalls()
+            .map(call => call.args[1] as string)
+            .filter(text => text.includes(marker));
+      }
+
+      it('writes JSDoc headers everywhere, per-directory C4 in subdirectories, and a rollup at the root', async () => {
+         const tree   = makeTree();
+         const driver = makeDriver();
+         await runPipeline(tree, driver, treeOptions());
+
+         // Headers: one structured call per source file; the human root description is kept.
+         expect((driver.getConstrainedModelResponse as sinon.SinonStub).callCount).toBe(3);
+         expect(tree.files[ROOT_INDEX]).toContain(' * Package entry point, written by a human.');
+         expect(tree.files[ROOT_INDEX]).not.toContain('Generated description.');
+         expect(tree.files[REPO_FILE].startsWith('/**\n * @module ExerciseRepository\n * Generated description.')).toBe(true);
+
+         // Per-directory C4 in subdirectories only; the root gets the rollup instead.
+         expect(tree.files[nodePath.join(SERVICES_DIR, COMPONENT_README)]).toContain('```mermaid');
+         expect(tree.files[nodePath.join(DATA_DIR, COMPONENT_README)]).toContain('```mermaid');
+         expect(tree.files[nodePath.join(TREE_ROOT, COMPONENT_README)]).toContain('```mermaid');
+         expect(promptsContaining(driver, '<moduleHeaders>')).toHaveLength(2);
+
+         // The rollup prompt saw subdirectory READMEs, the root file's JSDoc header and the design doc.
+         const rollupPrompts = promptsContaining(driver, '<subdirectorySummaries>');
+         expect(rollupPrompts).toHaveLength(1);
+         expect(rollupPrompts[0]).toContain('## (root)');
+         expect(rollupPrompts[0]).toContain('@module index');
+         expect(rollupPrompts[0]).toContain('@provides Thing - a provided symbol');
+         expect(rollupPrompts[0]).toContain('Services sit above data access.');
+      });
+
+      it('migrates a legacy sentinel header, giving its text to the LLM as background', async () => {
+         const tree   = makeTree();
+         const driver = makeDriver();
+         const log    = sinon.stub(console, 'log');
+         await runPipeline(tree, driver, treeOptions());
+
+         const constrained = driver.getConstrainedModelResponse as sinon.SinonStub;
+         const servicePrompt = constrained.getCalls()
+            .map(call => call.args[1] as string)
+            .find(text => text.includes('export class WorkoutService'))!;
+         expect(servicePrompt).toContain(LEGACY_SUMMARY);
+
+         const migrated = tree.files[SERVICE_FILE];
+         expect(migrated).not.toContain('StrongAI');
+         expect(migrated).toContain('// Copyright (c) 2025, 2026 Jon Verrier');
+         expect(migrated).toContain(' * @module WorkoutService');
+         expect(log.calledWithMatch(`replaced legacy sentinel header with JSDoc: ${SERVICE_FILE}`)).toBe(true);
+      });
+
+      it('makes no header or per-directory C4 calls on a second run the same day', async () => {
+         const tree = makeTree();
+         await runPipeline(tree, makeDriver(), treeOptions());
+         const afterFirst = { ...tree.files };
+
+         const second = makeDriver();
+         await runPipeline(tree, second, treeOptions());
+
+         expect((second.getConstrainedModelResponse as sinon.SinonStub).callCount).toBe(0);
+         expect(promptsContaining(second, '<moduleHeaders>')).toHaveLength(0);
+         // The root rollup is not asserted here: with day-granular datestamps it is regenerated
+         // on a same-day rerun (see "Known issues" in PLAN.JsDocHeaders.md).
+         for (const file of [ROOT_INDEX, SERVICE_FILE, REPO_FILE]) {
+            expect(tree.files[file]).toBe(afterFirst[file]);
+         }
+      });
+
+      it('refreshes only the edited file header after a code change', async () => {
+         const tree = makeTree();
+         await runPipeline(tree, makeDriver(), treeOptions());
+         tree.files[REPO_FILE] = tree.files[REPO_FILE].replace('return null;', 'return undefined ?? null;');
+
+         const second = makeDriver();
+         await runPipeline(tree, second, treeOptions());
+
+         const constrained = second.getConstrainedModelResponse as sinon.SinonStub;
+         expect(constrained.callCount).toBe(1);
+         expect(constrained.firstCall.args[1]).toContain('export class ExerciseRepository');
+      });
+
+      it('changes nothing and calls no LLM in dry-run mode, logging the reason per file', async () => {
+         const tree   = makeTree();
+         const before = { ...tree.files };
+         const driver = makeDriver();
+         const log    = sinon.stub(console, 'log');
+         await runPipeline(tree, driver, treeOptions({ dryRun: true }));
+
+         expect(tree.files).toEqual(before);
+         expect((driver.getConstrainedModelResponse as sinon.SinonStub).callCount).toBe(0);
+         expect((driver.getModelResponse as sinon.SinonStub).callCount).toBe(0);
+         for (const file of [ROOT_INDEX, SERVICE_FILE, REPO_FILE]) {
+            expect(log.calledWithMatch(`would update module header (missing): ${file}`)).toBe(true);
+         }
       });
    });
 });
